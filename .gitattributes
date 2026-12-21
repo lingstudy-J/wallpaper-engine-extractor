@@ -1,0 +1,14 @@
+# 统一使用 LF 换行
+* text=auto eol=lf
+
+# 二进制文件
+*.png binary
+*.ico binary
+*.zip binary
+*.exe binary
+*.dll binary
+*.pak binary
+*.bin binary
+*.dat binary
+*.mp4 binary
+*.webm binary

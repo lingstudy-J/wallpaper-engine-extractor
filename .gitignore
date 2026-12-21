@@ -1,0 +1,16 @@
+# 依赖
+node_modules/
+
+# 构建与打包产物（dist/WE静态图提取器.html 与 dist/使用说明.txt 纳入版本管理）
+dist/win/
+dist/*.zip
+electron/app/
+electron/使用说明.txt
+
+# 测试输出
+out-test/
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+*.log

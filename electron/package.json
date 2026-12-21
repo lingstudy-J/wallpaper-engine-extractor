@@ -1,0 +1,17 @@
+{
+  "name": "we-static-extractor",
+  "productName": "WE静态图提取器",
+  "version": "1.0.0",
+  "description": "Wallpaper Engine 动态壁纸 → 原分辨率静态图（场景合成 / 贴图提取 / 视频抽帧 / 网页壁纸主图）",
+  "main": "main.js",
+  "author": "WE Static Extractor",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}
