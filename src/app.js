@@ -602,7 +602,19 @@
       var done = false;
       function cleanup() { v.removeEventListener('loadedmetadata', onOk); v.removeEventListener('error', onErr); }
       function onOk() { if (done) return; done = true; cleanup(); resolve(v); }
-      function onErr() { if (done) return; done = true; cleanup(); reject(new Error(tr('浏览器无法解码该视频（可能是 HEVC / AV1 等编码）', 'Cannot decode this video. HEVC or AV1 may be unsupported.'))); }
+      function onErr() {
+        if (done) return;
+        done = true;
+        cleanup();
+        const code = v.error && v.error.code;
+        const message = {
+          1: tr('视频加载已取消', 'Video loading was cancelled'),
+          2: tr('无法读取视频文件，请检查文件是否仍可访问', 'Video read failed. Check file access'),
+          3: tr('视频数据解码失败，请检查文件完整性或编码支持', 'Video decoding failed. Check file integrity or codec support'),
+          4: tr('当前播放器无法识别视频格式或编码', 'The player cannot read this video format or codec')
+        }[code] || tr('视频加载失败', 'Video loading failed');
+        reject(new Error(message + (code ? ' (MediaError ' + code + ')' : '')));
+      }
       v.addEventListener('loadedmetadata', onOk);
       v.addEventListener('error', onErr);
       v.src = url;
@@ -621,6 +633,22 @@
     });
   }
 
+  // A video candidate inside a scene is still a TEX container. Parse its
+  // mipmap and decompress it before passing the embedded bytes to the player.
+  function readTexture(wp, cand) {
+    let bytes;
+    if (wp.mode === 'pkg') {
+      const entry = wp.entryByPath[cand.path];
+      if (!entry) return Promise.reject(new Error(tr('找不到贴图条目：', 'Missing texture: ') + cand.path));
+      bytes = an.readEntry({ source: wp.sceneSource }, entry);
+    } else {
+      const vf = cand.vf || wp.files.find(f => f.relPath === cand.path);
+      if (!vf) return Promise.reject(new Error(tr('找不到贴图文件：', 'Missing texture file: ') + cand.path));
+      bytes = vf.file.arrayBuffer().then(ab => new Uint8Array(ab));
+    }
+    return bytes.then(data => core.decodeTexPrimary(core.parseTex(data)));
+  }
+
   function getVideoRuntime(wp, cand) {
     if (wp.videoRuntime && wp.videoRuntime.candId === cand.id) return Promise.resolve(wp.videoRuntime);
     releaseVideoRuntime(wp);
@@ -630,15 +658,17 @@
       if (!wp.videoUrl) wp.videoUrl = URL.createObjectURL(wp.videoFile.file);
       urlPromise = Promise.resolve(wp.videoUrl);
     } else {
-      var entry = wp.entryByPath[cand.path];
-      if (!entry) return Promise.reject(new Error(tr('找不到贴图条目：', 'Missing texture: ') + cand.path));
-      urlPromise = an.readEntry({ source: wp.sceneSource }, entry).then(function (bytes) {
+      urlPromise = readTexture(wp, cand).then(function (dec) {
+        if (dec.kind !== 'mp4' || !dec.bytes.length) {
+          throw new Error(tr('贴图中没有可播放的视频：', 'No playable video in texture: ') + cand.path);
+        }
         revoke = true;
-        return URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
+        return URL.createObjectURL(new Blob([dec.bytes], { type: dec.mime }));
       });
     }
     return urlPromise.then(function (url) {
-      return createVideoEl(url).then(function (el) {
+      return loadVideoMeta(url).then(function (meta) {
+        const el = meta.el;
         wp.videoRuntime = { candId: cand.id, url: url, el: el, revoke: revoke, duration: isFinite(el.duration) ? el.duration : 0, width: el.videoWidth, height: el.videoHeight };
         return wp.videoRuntime;
       }, function (err) {
@@ -781,18 +811,7 @@
       });
     }
     // scene.pkg / 文件夹 / 单 .tex 贴图
-    var bytesPromise;
-    if (wp.mode === 'pkg') {
-      var entry = wp.entryByPath[cand.path];
-      if (!entry) return Promise.reject(new Error(tr('找不到贴图条目：', 'Missing texture: ') + cand.path));
-      bytesPromise = an.readEntry({ source: wp.sceneSource }, entry);
-    } else {
-      var vf = cand.vf || wp.files.find(function (f) { return f.relPath === cand.path; }) || wp.files[0];
-      bytesPromise = vf.file.arrayBuffer().then(function (ab) { return new Uint8Array(ab); });
-    }
-    return bytesPromise.then(function (bytes) {
-      var tex = core.parseTex(bytes);
-      var dec = core.decodeTexPrimary(tex);
+    return readTexture(wp, cand).then(function (dec) {
       if (dec.kind === 'imagefile') {
         var blob2 = new Blob([dec.bytes], { type: dec.mime });
         return { url: URL.createObjectURL(blob2), blob: blob2, width: dec.width, height: dec.height, mime: dec.mime, ext: dec.ext === 'jpg' ? 'jpg' : dec.ext, time: 0, get desc() { return cand.sourceDesc; } };

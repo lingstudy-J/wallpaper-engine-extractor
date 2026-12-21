@@ -95,6 +95,15 @@ try {
     if (!ok) failed = true;
     // 保存一份供缩略图查看
     fs.copyFileSync(saved, path.join(compDir, w.folder + '_' + p.width + 'x' + p.height + '.png'));
+
+    // Composite playback alone does not test opening a video TEX as a candidate.
+    const videoIndex = await page.evaluate(`window.__WE.state.wallpapers[${i}].candidates.findIndex(c => c.kind === 'video')`);
+    if (videoIndex >= 0) {
+      await page.click(`[data-cand-idx="${videoIndex}"]`);
+      await page.waitFor(`document.querySelector('#frameRange:enabled') && document.querySelector('#stageImg:not(.hidden)') || document.querySelector('#stageError:not(.hidden)') ? true : false`, 30000, 'video texture ' + w.folder);
+      const error = await page.evaluate(`document.querySelector('#stageError:not(.hidden)')?.textContent || ''`);
+      if (error) throw new Error(w.folder + ' video texture: ' + error);
+    }
   }
   console.log('\npageErrors:', page.pageErrors.length ? page.pageErrors : 'none');
   console.log('consoleErrors:', page.consoleErrors.length ? page.consoleErrors : 'none');
