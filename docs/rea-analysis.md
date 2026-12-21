@@ -14,7 +14,7 @@ detail: 12.2; accepted releases are 12.1.x (verified build 12.1.4)
 REA 6.7.0 只接受 Ghidra 12.1.x。本机 `$HOME\tools\ghidra\` 下已有完整的 `ghidra_12.1.4_PUBLIC`，因此只需把用户级环境变量 `GHIDRA_INSTALL_DIR` 从 12.2 指向 12.1.4：
 
 ```powershell
-[Environment]::SetEnvironmentVariable('GHIDRA_INSTALL_DIR', '$HOME\tools\ghidra\ghidra_12.1.4_PUBLIC', 'User')
+[Environment]::SetEnvironmentVariable('GHIDRA_INSTALL_DIR', "$HOME\tools\ghidra\ghidra_12.1.4_PUBLIC", 'User')
 ```
 
 之后 `rea doctor` 中 Ghidra provider 变为 `available: true, providerVersion: 12.1.4`。
