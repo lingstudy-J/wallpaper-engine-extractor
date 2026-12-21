@@ -1,46 +1,89 @@
-# Wallpaper Engine Extractor
+<div align="center">
+  <img src="electron/assets/icon.png" width="88" alt="">
+  <h1>Wallpaper Engine Extractor</h1>
+  <p>Turn a Wallpaper Engine scene, video frame, or texture into a still image at its native resolution.</p>
+  <p>
+    <a href="https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest"><img src="https://img.shields.io/github/v/release/lingstudy-J/wallpaper-engine-extractor?color=2563eb" alt="Latest release"></a>
+    <a href="https://github.com/lingstudy-J/wallpaper-engine-extractor/releases"><img src="https://img.shields.io/github/downloads/lingstudy-J/wallpaper-engine-extractor/total?color=0f766e" alt="Total downloads"></a>
+    <a href="#license"><img src="https://img.shields.io/badge/license-MIT-475569" alt="MIT license"></a>
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-475569" alt="Windows, macOS, Linux">
+  </p>
+  <p>
+    <a href="https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest/download/wallpaper-engine-extractor-win-x64.zip"><img src="https://img.shields.io/badge/Download-Windows%20x64%20ZIP-2563eb?style=for-the-badge" alt="Download Windows x64 ZIP"></a>
+    <a href="https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest/download/wallpaper-engine-extractor.html"><img src="https://img.shields.io/badge/Download-Standalone%20HTML-0f766e?style=for-the-badge" alt="Download standalone HTML"></a>
+  </p>
+  <p><a href="#export-your-first-image">Quick start</a> · <a href="#supported-formats">Supported formats</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest">Release notes &amp; checksums</a></p>
+</div>
 
-Save a Wallpaper Engine scene as a still image, capture a video frame, or extract an individual texture. Files are processed locally. You can try the built-in demo without a Steam library.
+![Wallpaper selection, scene preview, and export controls in the Chinese interface](docs/screenshot.png)
+
+## Features
+
+- **Local processing** — Open files directly from your computer. No upload or account is required.
+- **Scene and texture export** — Save the composed scene or browse individual layers to find the original artwork.
+- **Frame selection** — Scrub through a video and capture the frame you want at its original dimensions.
+- **Batch export** — Save a collection or all candidates as a ZIP. Track progress or cancel while it runs.
 
 ## Download
 
-| Platform | Download | How to run |
+| Edition | Platform | How to run |
 | --- | --- | --- |
-| Windows x64 | [Portable ZIP](https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest/download/wallpaper-engine-extractor-win-x64.zip) | Extract the entire archive and run the executable inside. Keep the adjacent files together. The executable is unsigned. |
-| Windows, macOS, Linux | [Standalone HTML](https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest/download/wallpaper-engine-extractor.html) | Save the file and open it locally in Chrome or Edge. No web server or installation is required. |
-
-[Release notes and checksums](https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest)
+| [Portable ZIP](https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest/download/wallpaper-engine-extractor-win-x64.zip) | Windows x64 | Extract the entire ZIP and run the unsigned executable. Keep the other files beside it. |
+| [Standalone HTML](https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest/download/wallpaper-engine-extractor.html) | Windows, macOS, Linux | Save the file and open it locally in Chrome or Edge. No web server is required. |
 
 ## Export your first image
 
-The interface is in Chinese. Use the button positions below to get started.
+The interface is in Chinese. To try it without a Steam library, choose the demo button on the welcome screen.
 
-1. Drag a wallpaper folder into the window, or use the folder button at the top right. To scan your entire collection, select `steamapps/workshop/content/431960` under your Steam library. To try sample wallpapers, use the demo button on the empty screen.
-2. Choose a wallpaper in the left panel. Check the dimensions above or alongside the preview. For scenes, switch between the composite and individual textures. For videos, scrub to the frame you want.
-3. Choose **PNG** to preserve transparency or **JPG** for a smaller file with a dark background. The filename includes the dimensions, for example `Sunset_3840x2160.png`.
-4. To export the collection, use **ZIP** at the bottom left. Presets and dependencies are skipped. You can cancel a batch while it runs.
+1. **Open a folder.** Drag in a single wallpaper folder or use the top-right folder button. To browse your entire collection, select `steamapps/workshop/content/431960` inside your Steam library.
+2. **Pick a view.** Select a wallpaper on the left. Check the preview dimensions, switch textures, or scrub the video timeline.
+3. **Save the result.** Choose **PNG** for transparency or **JPG** for a dark background. Filenames include the dimensions, such as `Sunset_3840x2160.png`. Use **ZIP** at the bottom left to export the collection.
 
-![Wallpaper list, scene preview, and image export controls](docs/screenshot.png)
+## Supported formats
 
-## What gets exported?
-
-| Wallpaper | Output | Resolution |
+| Input | What you can save | Output dimensions |
 | --- | --- | --- |
-| Scene (`scene.pkg` or `scene.json`) | A composite of supported visible layers or a selected texture | Scene projection size for composites, texture dimensions for individual images |
-| Video (MP4 or WebM) | The selected frame | Native video dimensions |
-| Web | The largest image asset by pixel area | Original image dimensions |
+| Scene (`scene.pkg`, `scene.json`) | Composite of supported visible layers | Scene projection size |
+| Texture (`.tex`) | Individual image | Texture dimensions |
+| Video (MP4, WebM) | Selected frame | Native video dimensions |
+| Web wallpaper | Largest image asset by pixel area | Asset dimensions |
 
-A Workshop preview can be a small thumbnail. If the dimensions look too small, switch to the composite or show all textures. Web wallpapers can also contain scripts and canvas animations that have no equivalent image file.
+## FAQ
 
-### Why a scene may look different
+<details>
+<summary><strong>Why is my image smaller than expected?</strong></summary>
 
-The renderer follows layer order, parent transforms, visibility, tint, opacity, and supported blend modes. It can draw embedded fonts, text, solid layers, video textures, and supported skeletal meshes in their rest pose.
+A Workshop preview is often a thumbnail. Select the scene composite or show all textures and check their dimensions before exporting. A web wallpaper may draw parts of its image with scripts or canvas, so its largest asset may show only part of the design.
 
-- Particles, shader effects, physics, audio reactions, and cursor parallax are omitted. Effect-driven solid layers are skipped to avoid covering the artwork.
-- Clocks use local time. Missing fonts may be substituted. Video textures use an early frame, and codec support depends on the browser or Electron.
-- If a mesh cannot be reconstructed, try exporting its source textures. Only open trusted wallpapers because scenes can include scripted text.
+</details>
 
-## Build from source
+<details>
+<summary><strong>Why does the scene look different from Wallpaper Engine?</strong></summary>
+
+The renderer follows layer order, parent transforms, visibility, tint, opacity, and supported blend modes. It draws supported skeletal meshes in their rest pose. If a mesh cannot be reconstructed, try exporting its textures.
+
+Particles, shader effects, physics, audio reactions, and cursor parallax are omitted. Solid layers with effects are skipped to avoid covering the artwork. Clocks use local time, missing fonts may be substituted, and video textures use an early frame.
+
+</details>
+
+<details>
+<summary><strong>Why is a video or wallpaper missing from my export?</strong></summary>
+
+Video decoding depends on the codecs available in your browser or Electron. Batch export also skips presets and dependencies because they do not provide a standalone wallpaper.
+
+</details>
+
+<details>
+<summary><strong>Can I use the app offline?</strong></summary>
+
+Yes. Once downloaded, either edition processes local files without a server. Only open wallpapers you trust because scenes can include scripted text.
+
+</details>
+
+## Development
+
+<details>
+<summary><strong>Build from source, run checks, and explore the renderer</strong></summary>
 
 Use Node.js 22 or later. Run commands from the repository root.
 
@@ -58,11 +101,13 @@ node tools/pack-win.mjs
 python tools/make-dist-zip.py
 ```
 
-### Development
+### Source and checks
 
 - [Core decoder](src/core.js) reads PKGV packages and TEX textures, including LZ4, DXT1/3/5, raw pixels, and embedded images.
 - [Scene analysis](src/analyze.js) ranks candidates. The [renderer](src/render.js) assembles the composite. See the [format notes](docs/rea-analysis.md) (in Chinese) for details.
 - Run `node tools/test-core.mjs` with Python 3 on PATH to check decoding and ZIP generation. Run `node tools/e2e/test-demo.mjs` after building to exercise the browser flow. Check the local Chrome path in the [E2E scripts](tools/e2e/) first.
+
+</details>
 
 ## Contact
 
