@@ -70,7 +70,7 @@ A Workshop preview is often a thumbnail. Select the scene composite or show all 
 
 The renderer follows layer order, parent transforms, visibility, tint, opacity, and supported blend modes. It draws supported skeletal meshes in their rest pose. If a mesh cannot be reconstructed, try exporting its textures.
 
-Particles, shader effects, physics, audio reactions, and cursor parallax are omitted. Solid layers with effects are skipped to avoid covering the artwork. Clocks use local time, missing fonts may be substituted, and video textures use an early frame.
+Particles, shader effects, physics, audio reactions, and cursor parallax are omitted. Solid layers with effects are skipped to avoid covering the artwork. Scene composites omit recognized live clocks and calendars, including matching dial and emoticon layers on supported widgets. Time displays baked into an image or video remain visible. Missing fonts may be substituted, and video textures use an early frame.
 
 </details>
 

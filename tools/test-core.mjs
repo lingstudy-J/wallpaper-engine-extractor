@@ -156,4 +156,32 @@ console.log('[5] 合成 pkg + TEX 往返');
   ok('PKG 头部解析偏移一致', pkgHead.entries[0].absOffset === pkg.entries[0].absOffset && pkgHead.entries[1].data === undefined);
 }
 
+{
+  const render = require('../src/render.js');
+  const clock = { script: 'function update(){return new Date().getHours()}' };
+  const objects = [
+    { id: 1, text: clock }, { id: 2, text: { script: 'const d = new Date(); d.getDay()' } },
+    { id: 3, text: '20:36' }, { id: 4, text: { script: 'new Date().getTime()' } },
+    { id: 5, text: { script: 'new Date(2000, 0, 1).getFullYear()' } }
+  ];
+  const plan = render.buildScenePlan({'scene.json': { objects }}, {});
+  assert.deepEqual(plan.layers.map(l => l.objId), [3, 4, 5]);
+  ok('仅排除实时时钟和星期，保留固定日期、普通文字和计时器', plan.stats.clockOverlays === 2);
+}
+
+{
+  const render = require('../src/render.js');
+  const image = 'models/solid_instance_model_test.json';
+  const layer = { image, size: '3840 2160', color: { value: '1 0.66275 0.69020' }, instance: { textures: ['util/white'] } };
+  const objects = [
+    { ...layer, id: 1 }, { ...layer, id: 2, visible: false },
+    { ...layer, id: 3, instance: { textures: ['custom'] } },
+    { ...layer, id: 4, instance: { ...layer.instance, usertextures: ['cover'] } },
+    { ...layer, id: 5, effects: [{ file: 'effects/blur/effect.json' }] }
+  ];
+  const plan = render.buildScenePlan({'scene.json': { objects }, [image]: { instanced: true, solidlayer: true }}, {});
+  assert.deepEqual(plan.layers.map(l => l.objId), [1]);
+  ok('实例化纯色背景按原色渲染，排除隐藏、特效和用户贴图', plan.layers[0].color.map(c => Math.round(255*c)).join() === '255,169,176');
+}
+
 console.log('\n全部通过：' + passed + ' 项');

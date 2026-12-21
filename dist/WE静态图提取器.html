@@ -698,7 +698,7 @@ main.layout.no-side .sidebar { display: none; }
 </div>
 
 <dialog id="about" aria-labelledby="aboutName">
-  <h2 id="aboutName"><span>WE 静态图提取器</span> <small>v1.1.0</small></h2>
+  <h2 id="aboutName"><span>WE 静态图提取器</span> <small>v1.1.1</small></h2>
   <p>从场景、视频和网页壁纸提取静态图片，文件在本地处理。</p>
   <h3>壁纸使用须知</h3>
   <p>提取的壁纸仅限个人自用。请尊重原作者版权，禁止盗用 Wallpaper Engine 壁纸。未经壁纸原作者授权，禁止将提取的图片用于商业用途。</p>
@@ -1832,6 +1832,47 @@ main.layout.no-side .sidebar { display: none; }
   //   opts.mdlBytes:  { 小写路径 → Uint8Array }（puppet 网格数据；缺省时骨骼网格层退回小面积四边形/跳过）
   // 返回 plan 或 null
   // ---------------------------------------------------------------------------
+  // Only inspect script-backed text. Static dates, layer names and elapsed-time
+  // counters (e.g. FPS using getTime) are not evidence of a calendar widget.
+  function isClockText(layer) {
+    if (layer.kind !== 'text' || !layer.text.script) return false;
+    const code = layer.text.script.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+    return /\bnew\s+Date\s*\(\s*(?:Date\.now\(\s*\)\s*)?\)/.test(code) &&
+      /\.(?:get(?:UTC)?(?:Hours|Minutes|Seconds|Day|Date|Month|FullYear)|toLocale(?:Date|Time)?String|toTimeString|toDateString)\s*\(/.test(code);
+  }
+
+  // Some widgets expose their dial and emoticon as independent controls.
+  // Require both an explicit binding and a shared dial with multiple clock
+  // labels. A ring texture or nearby ordinary text alone must never qualify.
+  function clockOverlays(layers, byId) {
+    const clocks = layers.filter(isClockText);
+    const excluded = new Set(clocks);
+    if (clocks.length < 2) return excluded;
+    function boundTo(layer, key) {
+      const seen = new Set();
+      for (let o = byId[layer.objId]; o && !seen.has(o); o = byId[o.parent]) {
+        seen.add(o);
+        const user = o.visible && o.visible.user;
+        if (user === key || (user && user.name === key)) return true;
+        if (o.parent == null) break;
+      }
+      return false;
+    }
+    for (const ring of layers) {
+      if (ring.kind !== 'image' || ring.align !== 'center' || !/^ring$/i.test(ring.name) ||
+          !boundTo(ring, 'ring')) continue;
+      const rx = Math.abs(ring.w * ring.sx) / 2, ry = Math.abs(ring.h * ring.sy) / 2;
+      if (!rx || !ry) continue;
+      const inside = l => ((l.x - ring.x) / rx) ** 2 + ((l.y - ring.y) / ry) ** 2 <= 1;
+      if (clocks.filter(inside).length < 2) continue;
+      excluded.add(ring);
+      for (const l of layers) {
+        if (l.kind === 'text' && inside(l) && boundTo(l, 'emoticons')) excluded.add(l);
+      }
+    }
+    return excluded;
+  }
+
   function buildScenePlan(jsonMap, entryByLower, opts) {
     if (!jsonMap) return null;
     opts = opts || {};
@@ -1975,8 +2016,15 @@ main.layout.no-side .sidebar { display: none; }
       var imgLower = imgPath.toLowerCase();
 
       // ---------------- 工具模型：纯色层可绘制，其余（分组/后处理/投影）跳过 ----------------
-      if (imgLower.indexOf('models/util/') === 0) {
-        var isSolid = /^models\/util\/solidlayer(_depthtest)?\.json$/.test(imgLower);
+      // Instanced solid layers also back custom images and media thumbnails.
+      // Only a plain white texture without a user override is a flat tint.
+      const solidModel = jm[imgLower];
+      const instance = o.instance;
+      const flatInstance = solidModel && solidModel.solidlayer === true && solidModel.instanced === true &&
+        instance && Array.isArray(instance.textures) && instance.textures.length === 1 &&
+        instance.textures[0] === 'util/white' && !instance.usertextures?.length;
+      if (flatInstance || imgLower.indexOf('models/util/') === 0) {
+        var isSolid = flatInstance || /^models\/util\/solidlayer(_depthtest)?\.json$/.test(imgLower);
         if (!isSolid) { stats.util++; continue; }
         var sw = worldOf(o, []);
         if (!sw.vis) { stats.hidden++; continue; }
@@ -2102,14 +2150,20 @@ main.layout.no-side .sidebar { display: none; }
 
     stats.images = layers.length;
     // 过滤掉 alpha 为 0 或尺寸为 0 的图层
-    var drawable = layers.filter(function (L) {
+    var visibleLayers = layers.filter(function (L) {
       if (L.kind === 'text') return L.alpha > 0.002 && Math.abs(L.sx) > 1e-6 && Math.abs(L.sy) > 1e-6;
       if (L.kind === 'solid') return L.alpha > 0.002 && Math.abs(L.sx) > 1e-6 && Math.abs(L.sy) > 1e-6;
       return L.alpha > 0.002 && Math.abs(L.sx) > 1e-6 && Math.abs(L.sy) > 1e-6;
     });
+    const excluded = clockOverlays(visibleLayers, byId);
+    const drawable = visibleLayers.filter(layer => !excluded.has(layer));
+    stats.clockOverlays = excluded.size;
     stats.drawable = drawable.length;
+    // Keep scene transforms and projection when removing a clock leaves only the artwork.
+    const singleArtwork = excluded.size > 0 && drawable.length === 1 &&
+      ['image', 'puppet'].includes(drawable[0].kind);
     // 存在无法解析的骨骼网格大图层时合成会缺件，不提供合成图
-    var available = drawable.length >= 2 && stats.puppetFailed === 0 && W >= 64 && H >= 64;
+    var available = (drawable.length >= 2 || singleArtwork) && stats.puppetFailed === 0 && W >= 64 && H >= 64;
 
     return {
       ok: true,
@@ -2565,6 +2619,7 @@ main.layout.no-side .sidebar { display: none; }
     if (s.util) skip.push(tr('后处理/分组层 ', 'post-processing/groups: ') + s.util);
     if (s.sprites) skip.push(tr('精灵图 ', 'sprites: ') + s.sprites);
     if (s.puppetFailed) skip.push(tr('骨骼网格图层 ', 'meshes: ') + s.puppetFailed);
+    if (s.clockOverlays) skip.push(tr('时钟及配套图层 ', 'clock overlays: ') + s.clockOverlays);
     if (s.notice) skip.push(tr('提示/公告层 ', 'notices: ') + s.notice);
     if (s.fxLayers) skip.push(tr('着色器特效 ', 'shader effects: ') + s.fxLayers + tr(' 层', ' layers'));
     return parts.join('') + tr('（', ' (') + plan.width + '×' + plan.height + tr(' 场景原始分辨率', ' native size') + (skip.length ? tr('；未渲染：', '; skipped: ') + skip.join(tr('、', ', ')) : '') + tr('）', ')');
@@ -3971,7 +4026,7 @@ main.layout.no-side .sidebar { display: none; }
 
   function makeCompositeCand(wp) {
     var plan = wp.composite;
-    if (!plan || !plan.available || !plan.layers || plan.layers.length < 2) return null;
+    if (!plan || !plan.available || !plan.layers || !plan.layers.length) return null;
     var n = plan.layers.length;
     var st = plan.stats || {};
     var skipped = [];
@@ -3979,6 +4034,7 @@ main.layout.no-side .sidebar { display: none; }
     if (st.util) skipped.push(tr('后处理/分组层 ', 'post-processing/groups: ') + st.util);
     if (st.sprites) skipped.push(tr('精灵图 ', 'sprites: ') + st.sprites);
     if (st.puppetFailed) skipped.push(tr('骨骼网格图层 ', 'meshes: ') + st.puppetFailed);
+    if (st.clockOverlays) skipped.push(tr('时钟及配套图层 ', 'clock overlays: ') + st.clockOverlays);
     if (st.notice) skipped.push(tr('提示/公告层 ', 'notices: ') + st.notice);
     if (st.fxLayers) skipped.push(tr('着色器特效 ', 'shader effects: ') + st.fxLayers + tr(' 层', ' layers'));
     return {
@@ -4557,6 +4613,7 @@ main.layout.no-side .sidebar { display: none; }
       if (st.util) skipped.push(tr('后处理 / 分组层', 'post-processing / groups'));
       if (st.sprites) skipped.push(tr('精灵图', 'sprites'));
       if (st.puppetFailed) skipped.push(tr('骨骼网格', 'skeletal meshes'));
+      if (st.clockOverlays) skipped.push(tr('时钟、日期及配套装饰', 'clock and calendar overlays'));
       if (st.notice) skipped.push(tr('提示 / 公告层', 'notices'));
       if (st.fxLayers) skipped.push(tr('着色器特效', 'shader effects'));
       out += '<div class="hint-box">' + ICON.layers + '<div>' + tr('按 scene.json 叠加 ', 'Combined ') + (cand.layerCount || 0) + tr(' 个可见图层', ' visible layers') + (skipped.length ? tr('，不含', ', excluding ') + esc(skipped.join(tr('、', ', '))) : '') + tr('。', '.') + '</div></div>';

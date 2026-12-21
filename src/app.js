@@ -474,7 +474,7 @@
 
   function makeCompositeCand(wp) {
     var plan = wp.composite;
-    if (!plan || !plan.available || !plan.layers || plan.layers.length < 2) return null;
+    if (!plan || !plan.available || !plan.layers || !plan.layers.length) return null;
     var n = plan.layers.length;
     var st = plan.stats || {};
     var skipped = [];
@@ -482,6 +482,7 @@
     if (st.util) skipped.push(tr('后处理/分组层 ', 'post-processing/groups: ') + st.util);
     if (st.sprites) skipped.push(tr('精灵图 ', 'sprites: ') + st.sprites);
     if (st.puppetFailed) skipped.push(tr('骨骼网格图层 ', 'meshes: ') + st.puppetFailed);
+    if (st.clockOverlays) skipped.push(tr('时钟及配套图层 ', 'clock overlays: ') + st.clockOverlays);
     if (st.notice) skipped.push(tr('提示/公告层 ', 'notices: ') + st.notice);
     if (st.fxLayers) skipped.push(tr('着色器特效 ', 'shader effects: ') + st.fxLayers + tr(' 层', ' layers'));
     return {
@@ -1060,6 +1061,7 @@
       if (st.util) skipped.push(tr('后处理 / 分组层', 'post-processing / groups'));
       if (st.sprites) skipped.push(tr('精灵图', 'sprites'));
       if (st.puppetFailed) skipped.push(tr('骨骼网格', 'skeletal meshes'));
+      if (st.clockOverlays) skipped.push(tr('时钟、日期及配套装饰', 'clock and calendar overlays'));
       if (st.notice) skipped.push(tr('提示 / 公告层', 'notices'));
       if (st.fxLayers) skipped.push(tr('着色器特效', 'shader effects'));
       out += '<div class="hint-box">' + ICON.layers + '<div>' + tr('按 scene.json 叠加 ', 'Combined ') + (cand.layerCount || 0) + tr(' 个可见图层', ' visible layers') + (skipped.length ? tr('，不含', ', excluding ') + esc(skipped.join(tr('、', ', '))) : '') + tr('。', '.') + '</div></div>';
