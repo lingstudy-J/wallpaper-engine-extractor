@@ -6,8 +6,9 @@ const { app, BrowserWindow, Menu, dialog, shell, session } = require('electron')
 const path = require('path');
 const fs = require('fs');
 
+let english = false;
+const tr = (zh, en) => english ? en : zh;
 const APP_TITLE = 'WE 静态图提取器';
-const APP_VERSION = '1.0.0';
 const APP_ID = 'com.westatic.extractor';
 
 app.setAppUserModelId(APP_ID);
@@ -28,58 +29,57 @@ if (!gotLock) {
   });
 
   function buildMenu() {
+    const title = tr(APP_TITLE, 'WE Static Extractor');
     const template = [
       {
-        label: '文件',
+        label: tr('文件', 'File'),
         submenu: [
           {
-            label: '打开壁纸目录（431960）…',
+            label: tr('打开壁纸目录（431960）…', 'Open wallpaper folder (431960)…'),
             accelerator: 'CmdOrCtrl+O',
             click: () => { if (win) win.webContents.executeJavaScript("(function(){var b=document.querySelector('#btnPickFolder'); if(b) b.click();})()").catch(() => {}); }
           },
           { type: 'separator' },
-          { label: '退出', accelerator: 'Alt+F4', role: 'quit' }
+          { label: tr('退出', 'Quit'), accelerator: 'Alt+F4', role: 'quit' }
         ]
       },
       {
-        label: '编辑',
+        label: tr('编辑', 'Edit'),
         submenu: [
-          { label: '撤销', role: 'undo' }, { label: '重做', role: 'redo' }, { type: 'separator' },
-          { label: '剪切', role: 'cut' }, { label: '复制', role: 'copy' }, { label: '粘贴', role: 'paste' },
-          { label: '全选', role: 'selectAll' }
+          { label: tr('撤销', 'Undo'), role: 'undo' }, { label: tr('重做', 'Redo'), role: 'redo' }, { type: 'separator' },
+          { label: tr('剪切', 'Cut'), role: 'cut' }, { label: tr('复制', 'Copy'), role: 'copy' }, { label: tr('粘贴', 'Paste'), role: 'paste' },
+          { label: tr('全选', 'Select all'), role: 'selectAll' }
         ]
       },
       {
-        label: '视图',
+        label: tr('视图', 'View'),
         submenu: [
-          { label: '重新加载', accelerator: 'CmdOrCtrl+R', role: 'reload' },
+          { label: tr('重新加载', 'Reload'), accelerator: 'CmdOrCtrl+R', role: 'reload' },
           { type: 'separator' },
-          { label: '放大', accelerator: 'CmdOrCtrl+=', role: 'zoomIn' },
-          { label: '缩小', accelerator: 'CmdOrCtrl+-', role: 'zoomOut' },
-          { label: '实际大小', accelerator: 'CmdOrCtrl+0', role: 'resetZoom' },
+          { label: tr('放大', 'Zoom in'), accelerator: 'CmdOrCtrl+=', role: 'zoomIn' },
+          { label: tr('缩小', 'Zoom out'), accelerator: 'CmdOrCtrl+-', role: 'zoomOut' },
+          { label: tr('实际大小', 'Actual size'), accelerator: 'CmdOrCtrl+0', role: 'resetZoom' },
           { type: 'separator' },
-          { label: '全屏', accelerator: 'F11', role: 'togglefullscreen' },
-          { label: '开发者工具', accelerator: 'F12', role: 'toggleDevTools' }
+          { label: tr('全屏', 'Full screen'), accelerator: 'F11', role: 'togglefullscreen' },
+          { label: tr('开发者工具', 'Developer tools'), accelerator: 'F12', role: 'toggleDevTools' }
         ]
       },
       {
-        label: '帮助',
+        label: tr('帮助', 'Help'),
         submenu: [
           {
-            label: '使用说明',
+            label: tr('使用说明', 'User guide'),
             click: () => {
               const p = path.join(__dirname, '使用说明.txt');
-              if (fs.existsSync(p)) shell.openPath(p);
-              else dialog.showMessageBox(win, { type: 'info', title: '使用说明', message: '点击右上角「选择壁纸文件夹」，选择 Steam 的壁纸目录：\n...\\Steam\\steamapps\\workshop\\content\\431960' });
+              if (!english && fs.existsSync(p)) shell.openPath(p);
+              else dialog.showMessageBox(win, { type: 'info', title: tr('使用说明', 'User guide'), message: tr('点击右上角「选择壁纸文件夹」，选择 Steam 的壁纸目录：\n...\\Steam\\steamapps\\workshop\\content\\431960', 'Choose Open folder and select steamapps/workshop/content/431960. Select a wallpaper, then export PNG or JPG.') });
             }
           },
           {
-            label: '关于 ' + APP_TITLE,
+            label: tr('关于 ', 'About ') + title,
             click: () => {
-              dialog.showMessageBox(win, {
-                type: 'info', title: '关于 ' + APP_TITLE, message: APP_TITLE + ' ' + APP_VERSION,
-                detail: '把 Wallpaper Engine 动态壁纸提取为原始分辨率的静态图片。\n场景壁纸按 scene.json 合成完整画面 / 提取原始贴图，视频壁纸抽帧，网页壁纸取主图。\n\n全程本地处理，不联网、不上传。'
-              });
+              win.webContents.executeJavaScript("document.getElementById('btnAbout').click()")
+                .catch(error => console.error('Cannot open About', error));
             }
           }
         ]
@@ -111,6 +111,12 @@ if (!gotLock) {
     win.on('closed', () => { win = null; });
 
     const pageFile = path.join(__dirname, 'app', 'WE静态图提取器.html');
+    // The packaged page sets its title on startup and on each language change.
+    win.on('page-title-updated', (_, title) => {
+      if (title !== APP_TITLE && title !== 'WE Static Extractor') return;
+      english = title === 'WE Static Extractor';
+      buildMenu();
+    });
     win.loadFile(pageFile);
 
     // 外链一律用系统浏览器打开，窗口本身不跳转
@@ -119,12 +125,17 @@ if (!gotLock) {
       return { action: 'deny' };
     });
     win.webContents.on('will-navigate', (e, url) => {
-      if (!url.startsWith('file://')) { e.preventDefault(); if (/^https?:\/\//i.test(url)) shell.openExternal(url); }
+      if (!url.startsWith('file://')) {
+        e.preventDefault();
+        if (/^https?:\/\//i.test(url) || url === 'mailto:sir.lingstudy@gmail.com') {
+          shell.openExternal(url).catch(error => console.error('Cannot open link', error));
+        }
+      }
     });
 
     // 导出：默认弹出系统「另存为」对话框；设置环境变量 WE_DL_DIR 时直接保存到该目录（自动化测试用）
     session.defaultSession.on('will-download', (e, item) => {
-      const name = item.getFilename() || '导出文件';
+      const name = item.getFilename() || tr('导出文件', 'Export');
       const dir = process.env.WE_DL_DIR;
       if (dir) {
         try {
@@ -138,11 +149,11 @@ if (!gotLock) {
       }
       // 页面用 blob: 下载，Electron 默认会把 blob URL 当成对话框标题，这里改成友好的标题与类型
       const ext = path.extname(name).toLowerCase();
-      const filters = ext === '.zip' ? [{ name: 'ZIP 压缩包', extensions: ['zip'] }]
-        : (ext === '.jpg' || ext === '.jpeg') ? [{ name: 'JPEG 图片', extensions: ['jpg', 'jpeg'] }]
-          : [{ name: 'PNG 图片', extensions: ['png'] }];
+      const filters = ext === '.zip' ? [{ name: tr('ZIP 压缩包', 'ZIP archive'), extensions: ['zip'] }]
+        : (ext === '.jpg' || ext === '.jpeg') ? [{ name: tr('JPEG 图片', 'JPEG image'), extensions: ['jpg', 'jpeg'] }]
+          : [{ name: tr('PNG 图片', 'PNG image'), extensions: ['png'] }];
       try {
-        item.setSaveDialogOptions({ title: '保存导出文件', buttonLabel: '保存', filters });
+        item.setSaveDialogOptions({ title: tr('保存导出文件', 'Save export'), buttonLabel: tr('保存', 'Save'), filters });
       } catch (err) { /* 保持默认对话框 */ }
     });
 

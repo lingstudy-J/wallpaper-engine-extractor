@@ -11,6 +11,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (core) {
   'use strict';
+  const tr = globalThis.WEText || ((zh) => zh);
 
   function mulberry32(a) {
     return function () {
@@ -376,6 +377,10 @@
   // ---------------------------------------------------------------------------
   // 生成演示壁纸文件列表（异步，因为需要 PNG 编码）
   // ---------------------------------------------------------------------------
+  function sampleTitle(type) {
+    return type === 'scene' ? tr('演示 · 极光山谷', 'Demo · Aurora Valley') : tr('演示 · 像素黄昏', 'Demo · Pixel Dusk');
+  }
+
   function buildDemoFiles() {
     var tasks = [];
     var files = [];
@@ -385,8 +390,8 @@
       var W = 1920, H = 1080;
       var art = paintAurora(W, H);
       return core.encodePNG(art, W, H).then(function (mainPng) {
-        var base = '演示壁纸/900000001/';
-        var pj = { title: '演示 · 极光山谷', type: 'scene', file: 'scene.json', preview: 'preview.png', tags: ['Demo', 'Scene'], contentrating: 'Everyone', description: '内置合成的演示场景壁纸：一张 1920×1080 内嵌 PNG 主图 + 一张 1280×720 DXT5 前景光斑贴图。' };
+        var base = 'Demo/900000001/';
+        var pj = { title: sampleTitle('scene'), type: 'scene', file: 'scene.json', preview: 'preview.png', tags: ['Demo', 'Scene'], contentrating: 'Everyone', description: tr('内置合成的演示场景壁纸：一张 1920×1080 内嵌 PNG 主图 + 一张 1280×720 DXT5 前景光斑贴图。', 'A 1920×1080 PNG with a 1280×720 DXT5 light overlay.') };
         var scene = {
           camera: { center: '0 0 0', eye: '0 0 1', up: '0 1 0' },
           general: { ambientcolor: '0.3 0.3 0.3', clearcolor: '0 0 0', bloom: true },
@@ -430,8 +435,8 @@
       var W = 1600, H = 900;
       var art = paintSunset(W, H);
       return core.encodePNG(art, W, H).then(function (artPng) {
-        var base = '演示壁纸/900000002/';
-        var pj = { title: '演示 · 像素黄昏', type: 'web', file: 'index.html', preview: 'preview.png', tags: ['Demo', 'Web'], contentrating: 'Everyone', description: '内置合成的演示网页壁纸：目录里有一张 1600×900 的 art.png 主视觉素材。' };
+        var base = 'Demo/900000002/';
+        var pj = { title: sampleTitle('web'), type: 'web', file: 'index.html', preview: 'preview.png', tags: ['Demo', 'Web'], contentrating: 'Everyone', description: tr('内置合成的演示网页壁纸：目录里有一张 1600×900 的 art.png 主视觉素材。', 'A web wallpaper with a 1600×900 image.') };
         var pw = 480, ph = 270, prev = new Uint8Array(pw * ph * 4);
         for (var y = 0; y < ph; y++) for (var x = 0; x < pw; x++) {
           var sx = Math.floor(x * W / pw), sy = Math.floor(y * H / ph);
@@ -451,6 +456,7 @@
   }
 
   return {
+    sampleTitle,
     buildDemoFiles: buildDemoFiles,
     buildPkg: buildPkg,
     buildTex: buildTex,

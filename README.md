@@ -15,9 +15,11 @@
   <p><a href="#export-your-first-image">Quick start</a> · <a href="#supported-formats">Supported formats</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest">Release notes &amp; checksums</a></p>
 </div>
 
-![Wallpaper selection, scene preview, and export controls in the Chinese interface](docs/screenshot.png)
+![Wallpaper selection, scene preview, and export controls in the English interface](docs/screenshot.png)
 
 ## Features
+
+- **English and Simplified Chinese** — Switch languages without reopening your collection.
 
 - **Local processing** — Open files directly from your computer. No upload or account is required.
 - **Scene and texture export** — Save the composed scene or browse individual layers to find the original artwork.
@@ -31,9 +33,15 @@
 | [Portable ZIP](https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest/download/wallpaper-engine-extractor-win-x64.zip) | Windows x64 | Extract the entire ZIP and run the unsigned executable. Keep the other files beside it. |
 | [Standalone HTML](https://github.com/lingstudy-J/wallpaper-engine-extractor/releases/latest/download/wallpaper-engine-extractor.html) | Windows, macOS, Linux | Save the file and open it locally in Chrome or Edge. No web server is required. |
 
+## Wallpaper usage
+
+> **Extracted wallpapers are for personal use only.** Respect the original creators. Do not misappropriate Wallpaper Engine artwork or use extracted images commercially without permission from the original wallpaper creator.
+
+The MIT license applies to the software source code only. It grants no rights to the wallpapers you extract.
+
 ## Export your first image
 
-The interface is in Chinese. To try it without a Steam library, choose the demo button on the welcome screen.
+Choose **English** or **简体中文** in the top bar. The app follows your browser language on first launch and remembers your selection when local storage is available. To try it without a Steam library, choose the **Try demo** button on the welcome screen.
 
 1. **Open a folder.** Drag in a single wallpaper folder or use the top-right folder button. To browse your entire collection, select `steamapps/workshop/content/431960` inside your Steam library.
 2. **Pick a view.** Select a wallpaper on the left. Check the preview dimensions, switch textures, or scrub the video timeline.

@@ -10,6 +10,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (core, render) {
   'use strict';
+  const tr = globalThis.WEText || ((zh) => zh);
 
   var MAX_JSON_SIZE = 2 * 1024 * 1024;
 
@@ -29,7 +30,7 @@
         return new Promise(function (resolve, reject) {
           var fr = new FileReader();
           fr.onload = function () { resolve(new Uint8Array(fr.result)); };
-          fr.onerror = function () { reject(fr.error || new Error('读取文件失败')); };
+          fr.onerror = function () { reject(fr.error || new Error(tr('读取文件失败', 'Could not read file'))); };
           fr.readAsArrayBuffer(blob);
         });
       }
@@ -143,16 +144,16 @@
       var tier;
       if (isOverlay || !cand.visual) {
         tier = 0;
-        reasons.push(RE_NONVISUAL_PATH.test(cand.path) ? '遮罩/特效/粒子目录' : '疑似叠加层(提示/赞助/Logo/文字)');
+        reasons.push(RE_NONVISUAL_PATH.test(cand.path) ? tr('遮罩/特效/粒子目录', 'Mask/effect/particle folder') : tr('疑似叠加层(提示/赞助/Logo/文字)', 'Possible overlay'));
       } else if (isBgName || isBaseArt || isMainVideoLayer) {
         tier = 3;
-        if (isBaseArt) reasons.push('原图/基准图类命名');
-        if (isBgName) reasons.push('背景/底图类命名');
-        if (isMainVideoLayer) reasons.push('主图层视频贴图');
+        if (isBaseArt) reasons.push(tr('原图/基准图类命名', 'Base artwork name'));
+        if (isBgName) reasons.push(tr('背景/底图类命名', 'Background name'));
+        if (isMainVideoLayer) reasons.push(tr('主图层视频贴图', 'Main video texture'));
       } else if (isPart || isAtlas) {
         tier = 1;
-        if (isPart) reasons.push('疑似分层拆件命名');
-        if (isAtlas) reasons.push('多对象复用图集');
+        if (isPart) reasons.push(tr('疑似分层拆件命名', 'Possible part'));
+        if (isAtlas) reasons.push(tr('多对象复用图集', 'Shared atlas'));
       } else {
         tier = 2;
       }
@@ -162,7 +163,7 @@
         cand.tags.push('layer');
         mult *= 1.6;
         if (link.copybackground) { mult *= 1.12; }
-        if (maxLayerArea > 0 && link.bestArea >= maxLayerArea * 0.5) { mult *= 1.35; reasons.push('主图层'); }
+        if (maxLayerArea > 0 && link.bestArea >= maxLayerArea * 0.5) { mult *= 1.35; reasons.push(tr('主图层', 'Main layer')); }
       }
       if (isBaseArt) { mult *= 1.35; }
       if (isBgName) { mult *= 1.15; }
@@ -171,8 +172,8 @@
       if (cand.isVideo) { mult *= 0.96; }
       if (cand.isGif) { mult *= 0.5; }
       if (aspectOk(cand.width, cand.height)) { mult *= 1.15; }
-      else if (cand.width / cand.height > 4.5 || cand.width / cand.height < 0.3) { mult *= 0.15; reasons.push('长条/图集比例'); }
-      if (cand.width < 480 || cand.height < 270) { mult *= 0.1; reasons.push('尺寸过小'); }
+      else if (cand.width / cand.height > 4.5 || cand.width / cand.height < 0.3) { mult *= 0.15; reasons.push(tr('长条/图集比例', 'Strip or atlas')); }
+      if (cand.width < 480 || cand.height < 270) { mult *= 0.1; reasons.push(tr('尺寸过小', 'Too small')); }
 
       cand.tier = tier;
       cand.score = Math.round(area * mult);
@@ -391,22 +392,22 @@
     };
     cand.visual = visualFormat;
     cand.embedded = tex.imageFormat !== -1 && !isVideo;
-    cand.sourceDesc = describeCandidate(cand);
+    Object.defineProperty(cand, 'sourceDesc', { enumerable: true, configurable: true, get() { return describeCandidate(this); } });
     return cand;
   }
 
   // 导出/解码方式的中文说明
   function describeCandidate(c) {
-    if (c.isVideo) return '视频贴图抽帧';
-    if (c.imageFormat !== -1) return core.fifInfo(c.imageFormat).name + ' 内嵌直取';
+    if (c.isVideo) return tr('视频贴图抽帧', 'Video texture frame');
+    if (c.imageFormat !== -1) return core.fifInfo(c.imageFormat).name + tr(' 内嵌直取', ' embedded image');
     var prefix = c.isLz4 ? 'LZ4 + ' : '';
-    if (c.texFormat === 0) return prefix + 'RGBA 原始像素';
-    if (c.texFormat === 4) return prefix + 'DXT5 解码';
-    if (c.texFormat === 6) return prefix + 'DXT3 解码';
-    if (c.texFormat === 7) return prefix + 'DXT1 解码';
-    if (c.texFormat === 8) return prefix + 'RG88 灰度';
-    if (c.texFormat === 9) return prefix + 'R8 灰度';
-    return c.formatName || '贴图';
+    if (c.texFormat === 0) return prefix + tr('RGBA 原始像素', 'Raw RGBA');
+    if (c.texFormat === 4) return prefix + tr('DXT5 解码', 'Decoded DXT5');
+    if (c.texFormat === 6) return prefix + tr('DXT3 解码', 'Decoded DXT3');
+    if (c.texFormat === 7) return prefix + tr('DXT1 解码', 'Decoded DXT1');
+    if (c.texFormat === 8) return prefix + tr('RG88 灰度', 'RG88 grayscale');
+    if (c.texFormat === 9) return prefix + tr('R8 灰度', 'R8 grayscale');
+    return c.formatName || tr('贴图', 'Texture');
   }
 
   // 判断贴图是否适合作为「主图」候选（用于 UI 过滤）

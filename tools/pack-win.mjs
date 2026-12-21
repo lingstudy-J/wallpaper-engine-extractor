@@ -50,7 +50,7 @@ const appPaths = await packager({
   out: outDir,
   name: APP_NAME,
   executableName: EXE_NAME,
-  appVersion: '1.0.0',
+  appVersion: '1.1.0',
   platform: 'win32',
   arch: 'x64',
   electronVersion,

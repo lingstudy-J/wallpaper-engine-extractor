@@ -16,6 +16,7 @@ const demo = safeJs(src('demo.js'));
 const app = safeJs(src('app.js'));
 
 html = html.replace('/*__STYLES__*/', () => css)
+  .replace('/*__LANG__*/', () => safeJs(src('language.js')))
   .replace('/*__CORE__*/', () => core)
   .replace('/*__RENDER__*/', () => render)
   .replace('/*__ANALYZE__*/', () => analyze)

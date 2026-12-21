@@ -12,6 +12,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
+  const tr = globalThis.WEText || ((zh) => zh);
 
   // ---------------------------------------------------------------------------
   // 基础工具
@@ -20,7 +21,7 @@
     if (buf instanceof Uint8Array) return buf;
     if (buf instanceof ArrayBuffer) return new Uint8Array(buf);
     if (ArrayBuffer.isView(buf)) return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
-    throw new Error('不支持的二进制类型');
+    throw new Error(tr('不支持的二进制类型', 'Unsupported binary type'));
   }
 
   var utf8Decoder = (typeof TextDecoder !== 'undefined') ? new TextDecoder('utf-8') : null;
@@ -41,7 +42,7 @@
     remaining: function () { return this.u8.length - this.pos; },
     need: function (n) {
       if (n < 0 || this.pos + n > this.u8.length) {
-        var err = new Error('数据越界（offset ' + this.pos + '，需要 ' + n + ' 字节）');
+        var err = new Error(tr('数据越界（offset ', 'Out of bounds (offset ') + this.pos + tr('，需要 ', ', need ') + n + tr(' 字节）', ' bytes)'));
         err.code = 'TRUNCATED';
         throw err;
       }
@@ -64,7 +65,7 @@
     // int32 长度前缀 + UTF8 字符串
     i32str: function (maxLen) {
       var n = this.i32();
-      if (n < 0 || n > 1 << 20) throw new Error('字符串长度异常: ' + n);
+      if (n < 0 || n > 1 << 20) throw new Error(tr('字符串长度异常: ', 'Invalid string length: ') + n);
       if (maxLen > -1) n = Math.min(n, maxLen);
       this.need(n);
       var s = utf8(this.u8.subarray(this.pos, this.pos + n));
@@ -82,10 +83,10 @@
     var r = new Reader(toU8(buf));
     var magic = r.i32str(32);
     if (magic.slice(0, 4) !== 'PKGV') {
-      throw new Error('不是 Wallpaper Engine 的 scene.pkg（文件头为 "' + magic.slice(0, 8) + '"）');
+      throw new Error(tr('不是 Wallpaper Engine 的 scene.pkg（文件头为 "', 'Invalid scene.pkg (header "') + magic.slice(0, 8) + tr('"）', '")'));
     }
     var count = r.i32();
-    if (count < 0 || count > 100000) throw new Error('pkg 条目数量异常: ' + count);
+    if (count < 0 || count > 100000) throw new Error(tr('pkg 条目数量异常: ', 'Invalid package entry count: ') + count);
     var entries = [];
     for (var i = 0; i < count; i++) {
       var path = r.i32str(255);
@@ -104,7 +105,7 @@
     var pkg = parsePkgHeader(u8);
     for (var i = 0; i < pkg.entries.length; i++) {
       var e = pkg.entries[i];
-      if (e.absOffset < 0 || e.absOffset + e.length > u8.length) throw new Error('pkg 条目越界: ' + e.path);
+      if (e.absOffset < 0 || e.absOffset + e.length > u8.length) throw new Error(tr('pkg 条目越界: ', 'Package entry out of bounds: ') + e.path);
       e.data = u8.subarray(e.absOffset, e.absOffset + e.length);
     }
     return pkg;
@@ -139,9 +140,9 @@
     var u8 = toU8(buf);
     var r = new Reader(u8);
     var magic1 = r.cstr(16);
-    if (magic1 !== 'TEXV0005') throw new Error('未知 TEX 版本魔数: "' + magic1 + '"');
+    if (magic1 !== 'TEXV0005') throw new Error(tr('未知 TEX 版本魔数: "', 'Unknown TEX version: "') + magic1 + '"');
     var magic2 = r.cstr(16);
-    if (magic2 !== 'TEXI0001') throw new Error('未知 TEX 头魔数: "' + magic2 + '"');
+    if (magic2 !== 'TEXI0001') throw new Error(tr('未知 TEX 头魔数: "', 'Unknown TEX header: "') + magic2 + '"');
 
     var format = r.i32();
     var flags = r.i32();
@@ -151,7 +152,7 @@
 
     var containerMagic = r.cstr(16);
     var imageCount = r.i32();
-    if (imageCount < 0 || imageCount > 4096) throw new Error('TEX 图像数量异常: ' + imageCount);
+    if (imageCount < 0 || imageCount > 4096) throw new Error(tr('TEX 图像数量异常: ', 'Invalid TEX image count: ') + imageCount);
     var imageFormat = -1;
     var containerVersion;
     if (containerMagic === 'TEXB0001') containerVersion = 1;
@@ -163,7 +164,7 @@
       var isVideoMp4 = r.i32() === 1;
       if (imageFormat === -1 && isVideoMp4) imageFormat = 35; // FIF_MP4
     } else {
-      throw new Error('未知 TEX 容器魔数: "' + containerMagic + '"');
+      throw new Error(tr('未知 TEX 容器魔数: "', 'Unknown TEX container: "') + containerMagic + '"');
     }
     // TEXB0004 且不是 MP4 时，mipmap 布局与 V2/V3 相同
     var mipLayout = (containerVersion === 4 && imageFormat !== 35) ? 3 : containerVersion;
@@ -173,7 +174,7 @@
     outer:
     for (var i = 0; i < imageCount; i++) {
       var mipCount = r.i32();
-      if (mipCount < 0 || mipCount > 64) throw new Error('mipmap 数量异常: ' + mipCount);
+      if (mipCount < 0 || mipCount > 64) throw new Error(tr('mipmap 数量异常: ', 'Invalid mipmap count: ') + mipCount);
       var mipmaps = [];
       for (var m = 0; m < mipCount; m++) {
         var width, height, isLz4 = false, decompressedSize = 0;
@@ -192,7 +193,7 @@
           decompressedSize = r.i32();
         }
         var byteCount = r.i32();
-        if (byteCount < 0) throw new Error('mipmap 字节数异常: ' + byteCount);
+        if (byteCount < 0) throw new Error(tr('mipmap 字节数异常: ', 'Invalid mipmap size: ') + byteCount);
         var bytes;
         if (partial && r.pos + byteCount > u8.length) {
           bytes = null; // 元数据模式：数据未完整读入
@@ -255,29 +256,29 @@
       var litLen = token >> 4;
       if (litLen === 15) {
         var b;
-        do { if (ip >= n) throw new Error('LZ4 字面量长度越界'); b = src[ip++]; litLen += b; } while (b === 255);
+        do { if (ip >= n) throw new Error(tr('LZ4 字面量长度越界', 'LZ4 literal length out of bounds')); b = src[ip++]; litLen += b; } while (b === 255);
       }
       if (litLen > 0) {
-        if (ip + litLen > n || op + litLen > destSize) throw new Error('LZ4 字面量拷贝越界');
+        if (ip + litLen > n || op + litLen > destSize) throw new Error(tr('LZ4 字面量拷贝越界', 'LZ4 literal copy out of bounds'));
         dst.set(src.subarray(ip, ip + litLen), op);
         ip += litLen; op += litLen;
       }
       if (ip >= n) break;
-      if (ip + 2 > n) throw new Error('LZ4 偏移读取越界');
+      if (ip + 2 > n) throw new Error(tr('LZ4 偏移读取越界', 'LZ4 offset out of bounds'));
       var offset = src[ip] | (src[ip + 1] << 8); ip += 2;
-      if (offset === 0 || offset > op) throw new Error('LZ4 回溯偏移非法: ' + offset);
+      if (offset === 0 || offset > op) throw new Error(tr('LZ4 回溯偏移非法: ', 'Invalid LZ4 back-reference: ') + offset);
       var matchLen = token & 15;
       if (matchLen === 15) {
         var b2;
-        do { if (ip >= n) throw new Error('LZ4 匹配长度越界'); b2 = src[ip++]; matchLen += b2; } while (b2 === 255);
+        do { if (ip >= n) throw new Error(tr('LZ4 匹配长度越界', 'LZ4 match length out of bounds')); b2 = src[ip++]; matchLen += b2; } while (b2 === 255);
       }
       matchLen += 4;
-      if (op + matchLen > destSize) throw new Error('LZ4 匹配拷贝越界');
+      if (op + matchLen > destSize) throw new Error(tr('LZ4 匹配拷贝越界', 'LZ4 match out of bounds'));
       var ref = op - offset;
       for (var k = 0; k < matchLen; k++) dst[op + k] = dst[ref + k];
       op += matchLen;
     }
-    if (op !== destSize) throw new Error('LZ4 解压长度不符: ' + op + ' / ' + destSize);
+    if (op !== destSize) throw new Error(tr('LZ4 解压长度不符: ', 'LZ4 output size mismatch: ') + op + ' / ' + destSize);
     return dst;
   }
 
@@ -385,7 +386,7 @@
   // 其中 width/height 恒为原始分辨率（TEX 头 ImageWidth/ImageHeight）
   // ---------------------------------------------------------------------------
   function decodeTexPrimary(tex) {
-    if (!tex.images.length || !tex.images[0].mipmaps.length) throw new Error('TEX 中没有可用的图像帧');
+    if (!tex.images.length || !tex.images[0].mipmaps.length) throw new Error(tr('TEX 中没有可用的图像帧', 'No frames in TEX'));
     var mip = tex.images[0].mipmaps[0];
     var bytes = mip.bytes;
     if (mip.isLz4) {
@@ -414,7 +415,7 @@
     var rgba;
     switch (tex.format) {
       case 0: { // RGBA8888
-        if (bytes.length < w * h * 4) throw new Error('RGBA8888 数据长度不足: ' + bytes.length + ' < ' + (w * h * 4));
+        if (bytes.length < w * h * 4) throw new Error(tr('RGBA8888 数据长度不足: ', 'Insufficient RGBA8888 data: ') + bytes.length + ' < ' + (w * h * 4));
         rgba = bytes.subarray(0, w * h * 4);
         break;
       }
@@ -422,7 +423,7 @@
       case 6: rgba = decodeDXT(w, h, bytes, 'dxt3'); break;
       case 7: rgba = decodeDXT(w, h, bytes, 'dxt1'); break;
       case 8: { // RG88
-        if (bytes.length < w * h * 2) throw new Error('RG88 数据长度不足');
+        if (bytes.length < w * h * 2) throw new Error(tr('RG88 数据长度不足', 'Insufficient RG88 data'));
         rgba = new Uint8Array(w * h * 4);
         for (var i8 = 0, o8 = 0; i8 < w * h; i8++, o8 += 4) {
           rgba[o8] = bytes[i8 * 2]; rgba[o8 + 1] = bytes[i8 * 2 + 1]; rgba[o8 + 2] = 0; rgba[o8 + 3] = 255;
@@ -430,7 +431,7 @@
         break;
       }
       case 9: { // R8
-        if (bytes.length < w * h) throw new Error('R8 数据长度不足');
+        if (bytes.length < w * h) throw new Error(tr('R8 数据长度不足', 'Insufficient R8 data'));
         rgba = new Uint8Array(w * h * 4);
         for (var i1 = 0, o1 = 0; i1 < w * h; i1++, o1 += 4) {
           var v = bytes[i1]; rgba[o1] = v; rgba[o1 + 1] = v; rgba[o1 + 2] = v; rgba[o1 + 3] = 255;
@@ -438,12 +439,12 @@
         break;
       }
       default:
-        throw new Error('不支持的 TEX 像素格式: ' + tex.formatName);
+        throw new Error(tr('不支持的 TEX 像素格式: ', 'Unsupported TEX pixel format: ') + tex.formatName);
     }
 
     // 纹理可能按 2 的幂存储，显示尺寸以 ImageWidth/ImageHeight 为准，左上角裁剪
     if (outW !== w || outH !== h) {
-      if (outW > w || outH > h) throw new Error('图像尺寸大于纹理尺寸，无法裁剪: ' + outW + 'x' + outH + ' > ' + w + 'x' + h);
+      if (outW > w || outH > h) throw new Error(tr('图像尺寸大于纹理尺寸，无法裁剪: ', 'Image exceeds texture size: ') + outW + 'x' + outH + ' > ' + w + 'x' + h);
       rgba = cropRGBA(rgba, w, h, outW, outH);
     }
     return {
@@ -528,7 +529,7 @@
 
   function zlibDeflate(data) {
     if (typeof CompressionStream !== 'function') {
-      return Promise.reject(new Error('当前浏览器不支持 CompressionStream，无法进行 PNG 编码'));
+      return Promise.reject(new Error(tr('当前浏览器不支持 CompressionStream，无法进行 PNG 编码', 'PNG encoding requires CompressionStream.')));
     }
     var cs = new CompressionStream('deflate');
     var stream = new Blob([data]).stream().pipeThrough(cs);
@@ -558,7 +559,7 @@
 
   function encodePNG(rgba, width, height) {
     rgba = toU8(rgba);
-    if (rgba.length < width * height * 4) return Promise.reject(new Error('RGBA 数据长度不足'));
+    if (rgba.length < width * height * 4) return Promise.reject(new Error(tr('RGBA 数据长度不足', 'Insufficient RGBA data')));
     var stride = width * 4;
     var raw = new Uint8Array((stride + 1) * height);
     var y, x;

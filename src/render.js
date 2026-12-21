@@ -24,6 +24,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (core) {
   'use strict';
+  const tr = globalThis.WEText || ((zh) => zh);
 
   // ---------------------------------------------------------------------------
   // 字段解析：scene.json 里很多字段可能是 { value: ... } / { user:..., value:... } / { script:..., value:... }
@@ -489,7 +490,7 @@
         layers.push({
           kind: 'text',
           objId: o.id,
-          name: String(o.name || '') || '文本',
+          name: String(o.name || '') || tr('文本', 'Text'),
           x: tw.x, y: tw.y, rot: tw.rot, sx: tw.sx, sy: tw.sy,
           alpha: tAlpha,
           color: tColor,
@@ -537,7 +538,7 @@
         layers.push({
           kind: 'solid',
           objId: o.id,
-          name: String(o.name || '') || '纯色层',
+          name: String(o.name || '') || tr('纯色层', 'Solid layer'),
           modelPath: imgPath,
           x: sw.x, y: sw.y, rot: sw.rot, sx: sw.sx, sy: sw.sy,
           w: slw, h: slh, offX: soff[0], offY: soff[1],
@@ -688,7 +689,7 @@
     var dec = core.decodeTexPrimary(tex);
     if (dec.kind === 'rgba') {
       var w = dec.width, h = dec.height;
-      if (dec.rgba.length !== w * h * 4) throw new Error('解码后的像素长度异常');
+      if (dec.rgba.length !== w * h * 4) throw new Error(tr('解码后的像素长度异常', 'Invalid decoded pixel count'));
       var cv = document.createElement('canvas');
       cv.width = w; cv.height = h;
       var c2 = cv.getContext('2d');
@@ -709,7 +710,7 @@
         var v = document.createElement('video');
         v.muted = true; v.preload = 'auto'; v.playsInline = true;
         var done = false;
-        var timer = setTimeout(function () { finish(new Error('视频贴图帧解码超时')); }, 20000);
+        var timer = setTimeout(function () { finish(new Error(tr('视频贴图帧解码超时', 'Video texture timed out'))); }, 20000);
         function finish(err) {
           if (done) return; done = true;
           clearTimeout(timer);
@@ -731,11 +732,11 @@
           } catch (e) { finish(); }
         };
         v.onseeked = function () { finish(); };
-        v.onerror = function () { finish(new Error('视频贴图帧解码失败')); };
+        v.onerror = function () { finish(new Error(tr('视频贴图帧解码失败', 'Video texture decoding failed'))); };
         v.src = vurl;
       });
     }
-    return Promise.reject(new Error('该图层贴图类型不支持合成：' + (dec.kind || 'unknown')));
+    return Promise.reject(new Error(tr('该图层贴图类型不支持合成：', 'Unsupported layer texture: ') + (dec.kind || 'unknown')));
   }
 
   function tintSource(src, color) {
@@ -998,9 +999,9 @@
 
   function renderPlan(plan, readFile, opts) {
     opts = opts || {};
-    if (typeof document === 'undefined') return Promise.reject(new Error('当前环境不支持 Canvas 渲染'));
-    if (!plan || !plan.layers || !plan.layers.length) return Promise.reject(new Error('没有可合成的图层'));
-    if (typeof readFile !== 'function') return Promise.reject(new Error('缺少文件读取函数'));
+    if (typeof document === 'undefined') return Promise.reject(new Error(tr('当前环境不支持 Canvas 渲染', 'Canvas unavailable')));
+    if (!plan || !plan.layers || !plan.layers.length) return Promise.reject(new Error(tr('没有可合成的图层', 'No layers to combine')));
+    if (typeof readFile !== 'function') return Promise.reject(new Error(tr('缺少文件读取函数', 'Missing file reader')));
     var W = plan.width, H = plan.height;
     var canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H;
@@ -1048,7 +1049,7 @@
         readFile(L.texPath).then(decodeTexSource)
       ]).then(function (res) {
         var mesh = parsePuppetMdl(res[0]);
-        if (!mesh) throw new Error('骨骼网格解析失败');
+        if (!mesh) throw new Error(tr('骨骼网格解析失败', 'Could not parse skeletal mesh'));
         var src = res[1];
         try {
           var mc = renderMeshCanvas(mesh, src, L);
@@ -1091,7 +1092,7 @@
     return chain.then(function () {
       return new Promise(function (resolve, reject) {
         canvas.toBlob(function (b) {
-          if (!b) { reject(new Error('合成图编码失败')); return; }
+          if (!b) { reject(new Error(tr('合成图编码失败', 'Composite encoding failed'))); return; }
           resolve({ blob: b, width: W, height: H, layers: total, drawn: total - failed, failed: failed, failedLayers: failedLayers, ms: Date.now() - t0 });
         }, 'image/png');
       });
@@ -1102,15 +1103,15 @@
     if (!plan) return '';
     var s = plan.stats || {};
     var parts = [];
-    parts.push('按 scene.json 合成 ' + (s.drawable || plan.layers.length) + ' 个可见图层');
+    parts.push(tr('按 scene.json 合成 ', 'Combined ') + (s.drawable || plan.layers.length) + tr(' 个可见图层', ' visible layers'));
     var skip = [];
-    if (s.particle) skip.push('粒子 ' + s.particle);
-    if (s.util) skip.push('后处理/分组层 ' + s.util);
-    if (s.sprites) skip.push('精灵图 ' + s.sprites);
-    if (s.puppetFailed) skip.push('骨骼网格图层 ' + s.puppetFailed);
-    if (s.notice) skip.push('提示/公告层 ' + s.notice);
-    if (s.fxLayers) skip.push('着色器特效 ' + s.fxLayers + ' 层');
-    return parts.join('') + '（' + plan.width + '×' + plan.height + ' 场景原始分辨率' + (skip.length ? '；未渲染：' + skip.join('、') : '') + '）';
+    if (s.particle) skip.push(tr('粒子 ', 'particles: ') + s.particle);
+    if (s.util) skip.push(tr('后处理/分组层 ', 'post-processing/groups: ') + s.util);
+    if (s.sprites) skip.push(tr('精灵图 ', 'sprites: ') + s.sprites);
+    if (s.puppetFailed) skip.push(tr('骨骼网格图层 ', 'meshes: ') + s.puppetFailed);
+    if (s.notice) skip.push(tr('提示/公告层 ', 'notices: ') + s.notice);
+    if (s.fxLayers) skip.push(tr('着色器特效 ', 'shader effects: ') + s.fxLayers + tr(' 层', ' layers'));
+    return parts.join('') + tr('（', ' (') + plan.width + '×' + plan.height + tr(' 场景原始分辨率', ' native size') + (skip.length ? tr('；未渲染：', '; skipped: ') + skip.join(tr('、', ', ')) : '') + tr('）', ')');
   }
 
   return {

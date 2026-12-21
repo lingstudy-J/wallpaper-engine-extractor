@@ -4,6 +4,7 @@
  */
 (function () {
   'use strict';
+  const tr = globalThis.WEText || ((zh) => zh);
 
   var core = window.WECore, an = window.WEAnalyze, demo = window.WEDemo, render = window.WERender;
 
@@ -34,11 +35,11 @@
     close: svg('<path d="M6 6l12 12M18 6L6 18"/>')
   };
   var TYPE_META = {
-    scene: { label: '场景' },
-    video: { label: '视频' },
-    web: { label: '网页' },
-    other: { label: '图片' },
-    preset: { label: '预设' }
+    scene: { get label() { return tr('场景', 'Scene'); } },
+    video: { get label() { return tr('视频', 'Video'); } },
+    web: { get label() { return tr('网页', 'Web'); } },
+    other: { get label() { return tr('图片', 'Image'); } },
+    preset: { get label() { return tr('预设', 'Preset'); } }
   };
 
   // =========================================================================
@@ -64,7 +65,7 @@
     max = max || 70;
     var out = String(s == null ? '' : s).replace(/[\\/:*?"<>|\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim();
     if (out.length > max) out = out.slice(0, max).trim();
-    return out || '未命名';
+    return out || tr('未命名', 'Untitled');
   }
   function extOf(name) { var m = /\.([a-z0-9]+)$/i.exec(String(name || '')); return m ? m[1].toLowerCase() : ''; }
   function stripExt(name) { return String(name || '').replace(/\.[a-z0-9]+$/i, ''); }
@@ -173,14 +174,14 @@
       id: '__preview__', isPreview: true, kind: 'preview', name: wp.previewFile.name, path: wp.previewFile.relPath,
       width: wp.previewDims ? wp.previewDims.width : 0, height: wp.previewDims ? wp.previewDims.height : 0,
       visual: true, tier: -1, score: -1, rank: 9999, reasons: [],
-      sourceDesc: '官方缩略图'
+      get sourceDesc() { return tr('官方缩略图', 'Workshop thumbnail'); }
     };
   }
 
   function buildWallpaper(dirDisplay, files, isSingle) {
     var rootKey = isSingle ? ('single:' + (++singleSeq)) : (dirDisplay.toLowerCase() || '/');
     var first = files[0];
-    var folderName = isSingle ? baseOf(first.relPath) : (baseOf(dirDisplay) || (first ? baseOf(first.relPath) : '未命名'));
+    var folderName = isSingle ? baseOf(first.relPath) : (baseOf(dirDisplay) || (first ? baseOf(first.relPath) : tr('未命名', 'Untitled')));
     var wp = {
       id: 'wp' + (++wpSeq), rootKey: rootKey, rootDir: dirDisplay, folderName: folderName,
       filePrefix: isSingle ? stripExt(folderName) : folderName,
@@ -199,7 +200,7 @@
 
     return pjPromise.then(function () {
       var pj = wp.project || {};
-      wp.title = String(pj.title || '').trim() || stripExt(folderName) || '未命名壁纸';
+      wp.title = String(pj.title || '').trim() || stripExt(folderName) || tr('未命名壁纸', 'Untitled wallpaper');
       wp.tags = Array.isArray(pj.tags) ? pj.tags.map(String).slice(0, 8) : [];
       wp.contentrating = pj.contentrating ? String(pj.contentrating) : '';
       wp.description = pj.description ? String(pj.description) : '';
@@ -231,7 +232,7 @@
       var hasSceneJson = !!files.find(function (f) { return atRoot(f) && f.lowerName === 'scene.json'; });
 
       if (pj.preset || pj.dependency || pj.type === 'preset') {
-        wp.type = 'preset'; wp.note = '这是配色 / 参数预设或依赖项，没有独立画面文件';
+        wp.type = 'preset'; wp.note = () => tr('这是配色 / 参数预设或依赖项，没有独立画面文件', 'This preset or dependency has no standalone image.');
       } else if (isSingle && /\.tex$/i.test(first.name)) {
         wp.type = 'scene'; wp.mode = 'tex';
       } else if (isSingle && isVideoName(first.name)) {
@@ -247,7 +248,7 @@
       } else if (isSingle && isImageName(first.name)) {
         wp.type = 'other';
       } else if (pj.type === 'application') {
-        wp.type = 'preset'; wp.note = 'application 类型壁纸，没有静态画面文件';
+        wp.type = 'preset'; wp.note = () => tr('application 类型壁纸，没有静态画面文件', 'Application wallpapers have no static image.');
       } else if (wp.previewFile || files.some(function (f) { return atRoot(f) && isImageName(f.name); })) {
         wp.type = 'other';
       } else {
@@ -257,7 +258,7 @@
     });
   }
 
-  function ingestFiles(rawItems) {
+  function ingestFiles(rawItems, isDemo) {
     var items = [];
     rawItems.forEach(function (it) {
       var f = it.file;
@@ -266,7 +267,7 @@
       var rel = normalizeRel(it.relPath || f.name);
       items.push({ file: f, relPath: rel, name: f.name, size: f.size, dir: dirOf(rel), lowerName: f.name.toLowerCase(), lowerRel: rel.toLowerCase() });
     });
-    if (!items.length) { toast('info', '没有发现可导入的文件'); return Promise.resolve(); }
+    if (!items.length) { toast('info', tr('没有发现可导入的文件', 'No compatible files found.')); return Promise.resolve(); }
 
     // ---- 1) 根目录识别 ----
     var rootSet = new Map(); // dirLower → dirDisplay
@@ -322,10 +323,14 @@
 
     return Promise.all(jobs).then(function (wps) {
       if (!wps.length) {
-        toast('info', '这些文件对应的壁纸已经在列表里了');
+        toast('info', tr('这些文件对应的壁纸已经在列表里了', 'These wallpapers are already in the list.'));
         return;
       }
-      wps.forEach(function (wp) { state.wallpapers.push(wp); });
+      wps.forEach(function (wp) {
+        // Only built-in samples have localized titles. Never rewrite imported metadata.
+        if (isDemo) Object.defineProperty(wp, 'title', { get() { return demo.sampleTitle(wp.type); } });
+        state.wallpapers.push(wp);
+      });
       state.selectedId = wps[0].id;
       state.filter = 'all';
       $$('#filterChips .chip').forEach(function (c) { c.classList.toggle('active', c.dataset.filter === 'all'); });
@@ -336,7 +341,7 @@
       pumpQueue();
       var count = wps.length;
       var totalBytes = wps.reduce(function (s, w) { return s + w.files.reduce(function (a, f) { return a + f.size; }, 0); }, 0);
-      toast('success', '已载入 ' + count + ' 张壁纸（' + fmtBytes(totalBytes) + '）');
+      toast('success', tr('已载入 ', 'Wallpapers loaded: ') + count + tr(' 张壁纸（', ' (') + fmtBytes(totalBytes) + tr('）', ')'));
     });
   }
 
@@ -385,7 +390,7 @@
     else p = analyzeOther(wp);
 
     return Promise.resolve(p).then(function () {
-      if (!wp.candidates.length && !wp.previewCand) throw new Error(wp.type === 'video' ? '未找到视频文件' : '没有找到可提取的静态图像');
+      if (!wp.candidates.length && !wp.previewCand) throw new Error(wp.type === 'video' ? tr('未找到视频文件', 'Video file not found.') : tr('没有找到可提取的静态图像', 'No extractable image found.'));
       if (!wp.selectedCandId) wp.selectedCandId = wp.candidates.length ? wp.candidates[0].id : '__preview__';
       if (wp.type === 'scene' && wp.candidates.length && wp.candidates[0].tier <= 1) wp.note = 'rigged';
       if (wp.type === 'scene' && wp.composite && !wp.composite.available && wp.composite.stats) {
@@ -473,16 +478,16 @@
     var n = plan.layers.length;
     var st = plan.stats || {};
     var skipped = [];
-    if (st.particle) skipped.push('粒子 ' + st.particle);
-    if (st.util) skipped.push('后处理/分组层 ' + st.util);
-    if (st.sprites) skipped.push('精灵图 ' + st.sprites);
-    if (st.puppetFailed) skipped.push('骨骼网格图层 ' + st.puppetFailed);
-    if (st.notice) skipped.push('提示/公告层 ' + st.notice);
-    if (st.fxLayers) skipped.push('着色器特效 ' + st.fxLayers + ' 层');
+    if (st.particle) skipped.push(tr('粒子 ', 'particles: ') + st.particle);
+    if (st.util) skipped.push(tr('后处理/分组层 ', 'post-processing/groups: ') + st.util);
+    if (st.sprites) skipped.push(tr('精灵图 ', 'sprites: ') + st.sprites);
+    if (st.puppetFailed) skipped.push(tr('骨骼网格图层 ', 'meshes: ') + st.puppetFailed);
+    if (st.notice) skipped.push(tr('提示/公告层 ', 'notices: ') + st.notice);
+    if (st.fxLayers) skipped.push(tr('着色器特效 ', 'shader effects: ') + st.fxLayers + tr(' 层', ' layers'));
     return {
-      id: '__composite__', kind: 'composite', name: '场景合成图', path: 'scene.json 合成',
+      id: '__composite__', kind: 'composite', get name() { return tr('场景合成图', 'Scene composite'); }, get path() { return tr('scene.json 合成', 'Scene from scene.json'); },
       width: plan.width, height: plan.height, visual: true, tier: 4, score: 0, rank: 0, reasons: [],
-      sourceDesc: '按 scene.json 叠加 ' + n + ' 个可见图层（场景原始分辨率 ' + plan.width + '×' + plan.height + '）' + (skipped.length ? '；不含：' + skipped.join('、') : ''),
+      get sourceDesc() { return tr('按 scene.json 叠加 ', 'Combined ') + n + tr(' 个可见图层（场景原始分辨率 ', ' visible layers (native resolution ') + plan.width + '×' + plan.height + tr('）', ')') + (skipped.length ? tr('；不含：', '; excluded: ') + skipped.join(tr('、', ', ')) : ''); },
       isComposite: true, layerCount: n
     };
   }
@@ -499,7 +504,7 @@
   }
 
   function analyzeVideo(wp) {
-    if (!wp.videoFile) return Promise.reject(new Error('未找到视频文件'));
+    if (!wp.videoFile) return Promise.reject(new Error(tr('未找到视频文件', 'Video file not found.')));
     if (!wp.videoUrl) wp.videoUrl = URL.createObjectURL(wp.videoFile.file);
     return loadVideoMeta(wp.videoUrl).then(function (meta) {
       wp.videoMeta = { duration: meta.duration, width: meta.width, height: meta.height };
@@ -509,7 +514,7 @@
       var cand = {
         id: '__video__', kind: 'video', name: wp.videoFile.name, path: wp.videoFile.relPath,
         width: meta.width, height: meta.height, visual: true, tier: 3, score: 0, rank: 0, reasons: [],
-        sourceDesc: '原始分辨率抽帧', duration: meta.duration
+        get sourceDesc() { return tr('原始分辨率抽帧', 'Native video frame'); }, duration: meta.duration
       };
       wp.candidates = [cand];
       wp.selectedCandId = cand.id;
@@ -524,7 +529,7 @@
     return collectImageCandidates(wp, imgs).then(function (cands) {
       if (!cands.length) {
         if (wp.previewFile) { wp.previewCand = makePreviewCand(wp); wp.selectedCandId = '__preview__'; return; }
-        throw new Error('该网页壁纸目录中没有找到图片素材');
+        throw new Error(tr('该网页壁纸目录中没有找到图片素材', 'No image assets found in this web wallpaper.'));
       }
       wp.candidates = cands;
       wp.selectedCandId = cands[0].id;
@@ -542,7 +547,7 @@
     });
     if (!imgs.length && wp.previewFile) imgs = [wp.previewFile];
     return collectImageCandidates(wp, imgs).then(function (cands) {
-      if (!cands.length) throw new Error('没有找到可提取的静态图像（支持 scene.pkg、视频、图片或网页壁纸目录）');
+      if (!cands.length) throw new Error(tr('没有找到可提取的静态图像（支持 scene.pkg、视频、图片或网页壁纸目录）', 'No images found. Try a scene.pkg, video, image or web wallpaper folder.'));
       wp.candidates = cands;
       wp.selectedCandId = cands[0].id;
     });
@@ -560,7 +565,7 @@
           cands.push({
             id: vf.relPath, kind: 'file', name: vf.name, path: vf.relPath, file: vf.file,
             width: dim.width, height: dim.height, visual: true, tier: 2, score: dim.width * dim.height, rank: 0, reasons: [],
-            sourceDesc: '原图直取', isPreview: false
+            get sourceDesc() { return tr('原图直取', 'Original image'); }, isPreview: false
           });
         });
       });
@@ -596,7 +601,7 @@
       var done = false;
       function cleanup() { v.removeEventListener('loadedmetadata', onOk); v.removeEventListener('error', onErr); }
       function onOk() { if (done) return; done = true; cleanup(); resolve(v); }
-      function onErr() { if (done) return; done = true; cleanup(); reject(new Error('浏览器无法解码该视频（可能是 HEVC / AV1 等编码）')); }
+      function onErr() { if (done) return; done = true; cleanup(); reject(new Error(tr('浏览器无法解码该视频（可能是 HEVC / AV1 等编码）', 'Cannot decode this video. HEVC or AV1 may be unsupported.'))); }
       v.addEventListener('loadedmetadata', onOk);
       v.addEventListener('error', onErr);
       v.src = url;
@@ -609,7 +614,7 @@
       var meta = { el: v, duration: isFinite(v.duration) ? v.duration : 0, width: v.videoWidth, height: v.videoHeight };
       if (!meta.width || !meta.height) {
         try { v.removeAttribute('src'); v.load(); } catch (e) {}
-        throw new Error('无法读取视频尺寸（编码不受支持）');
+        throw new Error(tr('无法读取视频尺寸（编码不受支持）', 'Cannot read video dimensions. Unsupported codec.'));
       }
       return meta;
     });
@@ -625,7 +630,7 @@
       urlPromise = Promise.resolve(wp.videoUrl);
     } else {
       var entry = wp.entryByPath[cand.path];
-      if (!entry) return Promise.reject(new Error('找不到贴图条目：' + cand.path));
+      if (!entry) return Promise.reject(new Error(tr('找不到贴图条目：', 'Missing texture: ') + cand.path));
       urlPromise = an.readEntry({ source: wp.sceneSource }, entry).then(function (bytes) {
         revoke = true;
         return URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
@@ -654,10 +659,10 @@
     return new Promise(function (resolve, reject) {
       t = clamp(t, 0, Math.max(0, (isFinite(v.duration) ? v.duration : 0) - 0.03));
       if (v.readyState >= 2 && Math.abs(v.currentTime - t) < 0.004) { resolve(); return; }
-      var timer = setTimeout(function () { cleanup(); reject(new Error('视频定位超时，请重试或换一个时间点')); }, 20000);
+      var timer = setTimeout(function () { cleanup(); reject(new Error(tr('视频定位超时，请重试或换一个时间点', 'Seeking timed out. Try another frame.'))); }, 20000);
       function cleanup() { clearTimeout(timer); v.removeEventListener('seeked', onSeeked); v.removeEventListener('error', onErr); }
       function onSeeked() { cleanup(); resolve(); }
-      function onErr() { cleanup(); reject(new Error('视频定位失败')); }
+      function onErr() { cleanup(); reject(new Error(tr('视频定位失败', 'Could not seek to this frame.'))); }
       v.addEventListener('seeked', onSeeked);
       v.addEventListener('error', onErr);
       try { v.currentTime = t; } catch (e) { cleanup(); reject(e); }
@@ -667,13 +672,13 @@
   function captureFrame(el, t) {
     return seekVideo(el, t).then(function () {
       var w = el.videoWidth, h = el.videoHeight;
-      if (!w || !h) throw new Error('视频尺寸无效');
+      if (!w || !h) throw new Error(tr('视频尺寸无效', 'Invalid video dimensions.'));
       var canvas = document.createElement('canvas');
       canvas.width = w; canvas.height = h;
       var ctx = canvas.getContext('2d');
       ctx.drawImage(el, 0, 0, w, h);
       return new Promise(function (resolve, reject) {
-        canvas.toBlob(function (b) { b ? resolve({ blob: b, width: w, height: h }) : reject(new Error('画面导出失败')); }, 'image/png');
+        canvas.toBlob(function (b) { b ? resolve({ blob: b, width: w, height: h }) : reject(new Error(tr('画面导出失败', 'Frame export failed.'))); }, 'image/png');
       });
     });
   }
@@ -708,9 +713,9 @@
   // 按 scene.json 合成完整静态图（仅 scene.pkg 模式）
   function renderComposite(wp) {
     var plan = wp.composite;
-    if (!plan || !plan.available) return Promise.reject(new Error('该壁纸没有可用的场景合成计划'));
-    if (!render) return Promise.reject(new Error('合成渲染模块未加载'));
-    if (wp.mode !== 'pkg' || !wp.sceneSource || !wp.entryByPath) return Promise.reject(new Error('仅支持 scene.pkg 场景壁纸的图层合成'));
+    if (!plan || !plan.available) return Promise.reject(new Error(tr('该壁纸没有可用的场景合成计划', 'No scene composition available.')));
+    if (!render) return Promise.reject(new Error(tr('合成渲染模块未加载', 'Scene renderer unavailable.')));
+    if (wp.mode !== 'pkg' || !wp.sceneSource || !wp.entryByPath) return Promise.reject(new Error(tr('仅支持 scene.pkg 场景壁纸的图层合成', 'Layer composition requires a scene.pkg file.')));
     var lowerEntries = wp._lowerEntries;
     if (!lowerEntries) {
       lowerEntries = {};
@@ -719,13 +724,13 @@
     }
     function readTex(path) {
       var entry = wp.entryByPath[path] || lowerEntries[String(path || '').toLowerCase()];
-      if (!entry) return Promise.reject(new Error('找不到场景文件条目：' + path));
+      if (!entry) return Promise.reject(new Error(tr('找不到场景文件条目：', 'Missing scene file: ') + path));
       return an.readEntry({ source: wp.sceneSource }, entry);
     }
     return render.renderPlan(plan, readTex, {
       onProgress: function (done, total, name) {
         var t = document.getElementById('stageLoadingTxt');
-        if (t) t.textContent = '正在合成场景图层 ' + Math.min(done + 1, total) + '/' + total + '：' + (name || '');
+        if (t) t.textContent = tr('正在合成场景图层 ', 'Compositing layer ') + Math.min(done + 1, total) + '/' + total + tr('：', ': ') + (name || '');
       }
     });
   }
@@ -737,7 +742,7 @@
         var blob = res.blob;
         return {
           url: URL.createObjectURL(blob), blob: blob, width: res.width, height: res.height, mime: 'image/png', ext: 'png', time: 0,
-          desc: '合成 ' + res.drawn + '/' + res.layers + ' 个可见图层' + (res.failed ? '（' + res.failed + ' 层解码失败）' : '')
+          get desc() { return tr('合成 ', 'Combined ') + res.drawn + '/' + res.layers + tr(' 个可见图层', ' visible layers') + (res.failed ? tr('（', ' (') + res.failed + tr(' 层解码失败）', ' failed to decode)') : ''); }
         };
       });
     }
@@ -748,7 +753,7 @@
       return Promise.resolve({
         url: purl, blob: pblob, width: cand.width || (wp.previewDims && wp.previewDims.width) || 0, height: cand.height || (wp.previewDims && wp.previewDims.height) || 0,
         mime: pblob.type || 'image/jpeg', ext: extOf(cand.name) === 'png' ? 'png' : (extOf(cand.name) || 'jpg'), time: 0,
-        desc: '官方缩略图'
+        get desc() { return tr('官方缩略图', 'Workshop thumbnail'); }
       });
     }
     // 普通图片文件
@@ -757,7 +762,7 @@
       return Promise.resolve({
         url: URL.createObjectURL(blob), blob: blob, width: cand.width, height: cand.height,
         mime: blob.type || 'image/' + (extOf(cand.name) === 'jpg' ? 'jpeg' : extOf(cand.name)), ext: extOf(cand.name) || 'png', time: 0,
-        desc: cand.sourceDesc
+        get desc() { return cand.sourceDesc; }
       });
     }
     // 视频帧
@@ -769,7 +774,7 @@
           return {
             url: URL.createObjectURL(frame.blob), blob: frame.blob, width: frame.width, height: frame.height,
             mime: 'image/png', ext: 'png', time: t, duration: rt.duration,
-            desc: '原始分辨率抽帧'
+            get desc() { return tr('原始分辨率抽帧', 'Native video frame'); }
           };
         });
       });
@@ -778,7 +783,7 @@
     var bytesPromise;
     if (wp.mode === 'pkg') {
       var entry = wp.entryByPath[cand.path];
-      if (!entry) return Promise.reject(new Error('找不到贴图条目：' + cand.path));
+      if (!entry) return Promise.reject(new Error(tr('找不到贴图条目：', 'Missing texture: ') + cand.path));
       bytesPromise = an.readEntry({ source: wp.sceneSource }, entry);
     } else {
       var vf = cand.vf || wp.files.find(function (f) { return f.relPath === cand.path; }) || wp.files[0];
@@ -789,15 +794,15 @@
       var dec = core.decodeTexPrimary(tex);
       if (dec.kind === 'imagefile') {
         var blob2 = new Blob([dec.bytes], { type: dec.mime });
-        return { url: URL.createObjectURL(blob2), blob: blob2, width: dec.width, height: dec.height, mime: dec.mime, ext: dec.ext === 'jpg' ? 'jpg' : dec.ext, time: 0, desc: cand.sourceDesc };
+        return { url: URL.createObjectURL(blob2), blob: blob2, width: dec.width, height: dec.height, mime: dec.mime, ext: dec.ext === 'jpg' ? 'jpg' : dec.ext, time: 0, get desc() { return cand.sourceDesc; } };
       }
       if (dec.kind === 'rgba') {
         return core.encodePNG(dec.rgba, dec.width, dec.height).then(function (png) {
           var blob3 = new Blob([png], { type: 'image/png' });
-          return { url: URL.createObjectURL(blob3), blob: blob3, width: dec.width, height: dec.height, mime: 'image/png', ext: 'png', time: 0, desc: cand.sourceDesc };
+          return { url: URL.createObjectURL(blob3), blob: blob3, width: dec.width, height: dec.height, mime: 'image/png', ext: 'png', time: 0, get desc() { return cand.sourceDesc; } };
         });
       }
-      throw new Error('不支持的贴图内容：' + (dec.kind || 'unknown'));
+      throw new Error(tr('不支持的贴图内容：', 'Unsupported texture content: ') + (dec.kind || 'unknown'));
     });
   }
 
@@ -829,7 +834,7 @@
       ctx.drawImage(bmp, 0, 0, w, h);
       try { bmp.close(); } catch (e) {}
       return new Promise(function (resolve, reject) {
-        c.toBlob(function (b) { b ? resolve({ blob: b, ext: fmt === 'jpg' ? 'jpg' : 'png' }) : reject(new Error('图像编码失败')); }, fmt === 'jpg' ? 'image/jpeg' : 'image/png', 0.95);
+        c.toBlob(function (b) { b ? resolve({ blob: b, ext: fmt === 'jpg' ? 'jpg' : 'png' }) : reject(new Error(tr('图像编码失败', 'Image encoding failed.'))); }, fmt === 'jpg' ? 'image/jpeg' : 'image/png', 0.95);
       });
     });
   }
@@ -900,13 +905,13 @@
   }
 
   function rowBadge(wp) {
-    if (wp.status === 'pending') return '<span class="res-badge pending">待解析</span>';
+    if (wp.status === 'pending') return '<span class="res-badge pending">' + tr('待解析', 'Pending') + '</span>';
     if (wp.status === 'analyzing') return '<span class="res-badge pending"><span class="mini-spinner"></span></span>';
-    if (wp.status === 'error') return '<span class="res-badge err" title="' + esc(wp.error || '') + '">解析失败</span>';
-    if (wp.status === 'unsupported') return '<span class="res-badge pending">不可提取</span>';
+    if (wp.status === 'error') return '<span class="res-badge err" title="' + esc(wp.error || '') + '">' + tr('解析失败', 'Failed') + '</span>';
+    if (wp.status === 'unsupported') return '<span class="res-badge pending">' + tr('不可提取', 'Unavailable') + '</span>';
     var cand = currentCand(wp);
     var w = cand ? cand.width : 0, h = cand ? cand.height : 0;
-    if (!w || !h) return '<span class="res-badge ok">已就绪</span>';
+    if (!w || !h) return '<span class="res-badge ok">' + tr('已就绪', 'Ready') + '</span>';
     return '<span class="res-badge ok">' + w + '×' + h + '</span>';
   }
 
@@ -920,7 +925,7 @@
       '<div class="wp-info"><div class="wp-title">' + esc(wp.title) + '</div>' +
       '<div class="wp-sub"><span>' + esc(wp.folderName) + '</span><span class="dot">·</span><span>' + tm.label + '</span></div></div>' +
       '<div class="wp-right">' + rowBadge(wp) + '</div>' +
-      '<button class="wp-check' + (!wp.excluded ? ' on' : '') + '" data-check="' + wp.id + '" title="' + (wp.excluded ? '点击加入批量导出' : '点击从批量导出中排除') + '">' + (!wp.excluded ? ICON.check : '') + '</button>' +
+      '<button class="wp-check' + (!wp.excluded ? ' on' : '') + '" data-check="' + wp.id + '" title="' + (wp.excluded ? tr('点击加入批量导出', 'Include in batch') : tr('点击从批量导出中排除', 'Exclude from batch')) + '">' + (!wp.excluded ? ICON.check : '') + '</button>' +
       '</div>';
   }
 
@@ -936,11 +941,11 @@
   function renderList() {
     var host = $('#wpList');
     if (!state.wallpapers.length) {
-      host.innerHTML = '<div class="side-empty" id="sideEmpty">尚未载入壁纸</div>';
+      host.innerHTML = '<div class="side-empty" id="sideEmpty">' + tr('尚未载入壁纸', 'No wallpapers loaded') + '</div>';
       return;
     }
     var items = filteredWallpapers();
-    if (!items.length) { host.innerHTML = '<div class="side-empty">该分类下没有壁纸</div>'; return; }
+    if (!items.length) { host.innerHTML = '<div class="side-empty">' + tr('该分类下没有壁纸', 'No wallpapers in this category') + '</div>'; return; }
     host.innerHTML = items.map(rowHtml).join('');
   }
 
@@ -988,16 +993,16 @@
   // 详情渲染
   // =========================================================================
   function typeHint(wp) {
-    if (wp.type === 'scene') return wp.mode === 'pkg' ? '正在解包 scene.pkg…' : '正在读取 .tex…';
-    if (wp.type === 'video') return '正在读取视频信息…';
-    if (wp.type === 'web') return '正在扫描网页壁纸素材…';
-    return '正在检查图片文件…';
+    if (wp.type === 'scene') return wp.mode === 'pkg' ? tr('正在解包 scene.pkg…', 'Unpacking scene.pkg…') : tr('正在读取 .tex…', 'Reading .tex…');
+    if (wp.type === 'video') return tr('正在读取视频信息…', 'Reading video metadata…');
+    if (wp.type === 'web') return tr('正在扫描网页壁纸素材…', 'Scanning web assets…');
+    return tr('正在检查图片文件…', 'Checking images…');
   }
 
   function errorSkeleton(wp) {
     return '<div class="detail-head"><div class="left"><div class="crumb">' + typeBadge(wp.type) + '<span>' + esc(wp.folderName) + '</span></div><h2>' + esc(wp.title) + '</h2></div></div>' +
-      '<div class="detail-error">' + ICON.alert + '<div class="msg">' + esc(wp.error || '解析失败') + '</div>' +
-      '<div class="sub">可以先看同目录的 preview 图，或换一张壁纸。</div></div>';
+      '<div class="detail-error">' + ICON.alert + '<div class="msg">' + esc(wp.error || tr('解析失败', 'Analysis failed')) + '</div>' +
+      '<div class="sub">' + tr('可以先看同目录的 preview 图，或换一张壁纸。', 'Try the preview in the same folder or choose another wallpaper.') + '</div></div>';
   }
 
   function unsupportedSkeleton(wp) {
@@ -1005,14 +1010,14 @@
       (wp.tags.length ? '<div class="tag-row">' + wp.tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
       '</div></div>' +
       '<div class="detail-error muted">' + ICON.info +
-      '<div class="msg">' + esc(wp.note || '该条目没有独立的画面文件') + '</div>' +
-      '<div class="sub">批量导出会自动跳过。</div>' +
+      '<div class="msg">' + esc(typeof wp.note === 'function' ? wp.note() : tr('该条目没有独立的画面文件', 'This item has no standalone image.')) + '</div>' +
+      '<div class="sub">' + tr('批量导出会自动跳过。', 'Skipped during batch export.') + '</div>' +
       (wp.previewUrl ? '<img class="preview-thumb" src="' + wp.previewUrl + '" alt="">' : '') +
       '</div>';
   }
 
   function videoBarHtml() {
-    return '<span class="vlabel">' + ICON.film + '<span>选择画面帧</span></span>' +
+    return '<span class="vlabel">' + ICON.film + '<span>' + tr('选择画面帧', 'Select frame') + '</span></span>' +
       '<input type="range" id="frameRange" min="0" max="1" step="0.05" value="0" disabled>' +
       '<div class="quick">' +
       '<button data-pct="0.1">10%</button><button data-pct="0.25">25%</button><button data-pct="0.5">50%</button><button data-pct="0.75">75%</button>' +
@@ -1023,22 +1028,22 @@
   function candTileHtml(wp, cand, idx) {
     var selected = cand.id === wp.selectedCandId || (cand.isPreview && wp.selectedCandId === '__preview__');
     var thumb = wp.thumbs[cand.id];
-    var fmt = cand.kind === 'composite' ? '合成' : (cand.isPreview ? 'PREVIEW' : (cand.kind === 'video' ? 'MP4' : (cand.kind === 'file' ? (extOf(cand.name) || 'IMG').toUpperCase() : (cand.imageFormatName || cand.formatName || extOf(cand.name).toUpperCase()))));
+    var fmt = cand.kind === 'composite' ? tr('合成', 'Scene') : (cand.isPreview ? 'PREVIEW' : (cand.kind === 'video' ? 'MP4' : (cand.kind === 'file' ? (extOf(cand.name) || 'IMG').toUpperCase() : (cand.imageFormatName || cand.formatName || extOf(cand.name).toUpperCase()))));
     var flags = '';
-    if (cand.kind === 'composite') flags += '<span class="cand-flag accent right">合成图</span>';
-    else if (cand.rank === 0 && !cand.isPreview) flags += '<span class="cand-flag">' + ICON.star + '推荐主图</span>';
-    if (cand.isPreview) flags += '<span class="cand-flag preview">预览图</span>';
-    if (cand.kind === 'video') flags += '<span class="cand-flag neutral right">视频贴图</span>';
+    if (cand.kind === 'composite') flags += '<span class="cand-flag accent right">' + tr('合成图', 'Composite') + '</span>';
+    else if (cand.rank === 0 && !cand.isPreview) flags += '<span class="cand-flag">' + ICON.star + tr('推荐主图', 'Top pick') + '</span>';
+    if (cand.isPreview) flags += '<span class="cand-flag preview">' + tr('预览图', 'Preview') + '</span>';
+    if (cand.kind === 'video') flags += '<span class="cand-flag neutral right">' + tr('视频贴图', 'Video texture') + '</span>';
     var dims = cand.width && cand.height ? cand.width + '×' + cand.height : '—';
     var metaBits = [];
-    if (cand.kind === 'composite') metaBits.push('scene.json 合成 ' + (cand.layerCount || '') + ' 层');
-    else if (cand.isPreview) metaBits.push('官方缩略图 · 非原尺寸');
-    else if (cand.kind === 'video') metaBits.push('MP4 → 抽帧');
-    else if (cand.kind === 'file') metaBits.push(extOf(cand.name).toUpperCase() + ' 直取');
-    else { metaBits.push(cand.imageFormatName ? cand.imageFormatName + ' 内嵌' : cand.formatName); if (cand.isLz4) metaBits.push('LZ4'); }
+    if (cand.kind === 'composite') metaBits.push(tr('scene.json 合成 ', 'scene.json · ') + (cand.layerCount || '') + tr(' 层', ' layers'));
+    else if (cand.isPreview) metaBits.push(tr('官方缩略图 · 非原尺寸', 'Thumbnail · reduced size'));
+    else if (cand.kind === 'video') metaBits.push(tr('MP4 → 抽帧', 'MP4 frame'));
+    else if (cand.kind === 'file') metaBits.push(extOf(cand.name).toUpperCase() + tr(' 直取', ' original'));
+    else { metaBits.push(cand.imageFormatName ? cand.imageFormatName + tr(' 内嵌', ' embedded') : cand.formatName); if (cand.isLz4) metaBits.push('LZ4'); }
     var thumbHtml = thumb
       ? '<img src="' + thumb + '" alt="">'
-      : '<span class="ph-format' + (cand.kind === 'video' ? ' video' : '') + '">' + esc(fmt) + '</span><span class="ph-sub">' + (cand.kind === 'composite' ? '点击开始合成' : (cand.isPreview ? '官方预览' : '点击解码预览')) + '</span>';
+      : '<span class="ph-format' + (cand.kind === 'video' ? ' video' : '') + '">' + esc(fmt) + '</span><span class="ph-sub">' + (cand.kind === 'composite' ? tr('点击开始合成', 'Click to compose') : (cand.isPreview ? tr('官方预览', 'Workshop preview') : tr('点击解码预览', 'Click to preview'))) + '</span>';
     return '<button class="cand' + (selected ? ' selected' : '') + '" data-cand-idx="' + idx + '" title="' + esc(cand.path || cand.name) + '">' +
       '<div class="cand-thumb">' + thumbHtml + '</div>' + flags +
       '<span class="cand-dims mono">' + dims + '</span>' +
@@ -1051,30 +1056,30 @@
     if (cand && cand.isComposite) {
       var st = (wp.composite && wp.composite.stats) || {};
       var skipped = [];
-      if (st.particle) skipped.push('粒子');
-      if (st.util) skipped.push('后处理 / 分组层');
-      if (st.sprites) skipped.push('精灵图');
-      if (st.puppetFailed) skipped.push('骨骼网格');
-      if (st.notice) skipped.push('提示 / 公告层');
-      if (st.fxLayers) skipped.push('着色器特效');
-      out += '<div class="hint-box">' + ICON.layers + '<div>按 scene.json 叠加 ' + (cand.layerCount || 0) + ' 个可见图层' + (skipped.length ? '，不含' + esc(skipped.join('、')) : '') + '。</div></div>';
+      if (st.particle) skipped.push(tr('粒子', 'particles'));
+      if (st.util) skipped.push(tr('后处理 / 分组层', 'post-processing / groups'));
+      if (st.sprites) skipped.push(tr('精灵图', 'sprites'));
+      if (st.puppetFailed) skipped.push(tr('骨骼网格', 'skeletal meshes'));
+      if (st.notice) skipped.push(tr('提示 / 公告层', 'notices'));
+      if (st.fxLayers) skipped.push(tr('着色器特效', 'shader effects'));
+      out += '<div class="hint-box">' + ICON.layers + '<div>' + tr('按 scene.json 叠加 ', 'Combined ') + (cand.layerCount || 0) + tr(' 个可见图层', ' visible layers') + (skipped.length ? tr('，不含', ', excluding ') + esc(skipped.join(tr('、', ', '))) : '') + tr('。', '.') + '</div></div>';
     } else if (wp.note === 'rigged') {
-      out += '<div class="hint-box warn">' + ICON.alert + '<div>分层 / 骨骼动画场景没有单张完整原图，已优先给出背景类贴图，可在下方切换其它图层或官方预览图。</div></div>';
+      out += '<div class="hint-box warn">' + ICON.alert + '<div>' + tr('分层 / 骨骼动画场景没有单张完整原图，已优先给出背景类贴图，可在下方切换其它图层或官方预览图。', 'This scene uses separate layers. Backgrounds appear first. Choose a layer or the Workshop preview below.') + '</div></div>';
     } else if (wp.note === 'puppet') {
-      out += '<div class="hint-box warn">' + ICON.alert + '<div>含无法解析的骨骼网格图层，已改为提供原始贴图。</div></div>';
+      out += '<div class="hint-box warn">' + ICON.alert + '<div>' + tr('含无法解析的骨骼网格图层，已改为提供原始贴图。', 'Some meshes could not be read. Original textures are shown instead.') + '</div></div>';
     } else if (wp.note === 'sprite') {
-      out += '<div class="hint-box warn">' + ICON.alert + '<div>由精灵图集拼成，无法静态合成，已列出各张贴图。</div></div>';
+      out += '<div class="hint-box warn">' + ICON.alert + '<div>' + tr('由精灵图集拼成，无法静态合成，已列出各张贴图。', 'This sprite atlas cannot be composited. Choose a texture below.') + '</div></div>';
     } else if (wp.note === 'notice') {
-      out += '<div class="hint-box">' + ICON.info + '<div>默认显示的是提示 / 公告层，已提取画面本体贴图。</div></div>';
+      out += '<div class="hint-box">' + ICON.info + '<div>' + tr('默认显示的是提示 / 公告层，已提取画面本体贴图。', 'The artwork is shown without the notice overlay.') + '</div></div>';
     } else if (wp.type === 'scene' && wp.candidates.length > 1) {
-      out += '<div class="hint-box">' + ICON.info + '<div>已按完整画面可能性排序，点击下方候选切换。</div></div>';
+      out += '<div class="hint-box">' + ICON.info + '<div>' + tr('已按完整画面可能性排序，点击下方候选切换。', 'Likely complete images appear first. Select another image below.') + '</div></div>';
     } else if (wp.type === 'video') {
-      out += '<div class="hint-box">' + ICON.info + '<div>拖动时间轴选帧后导出，尺寸与视频原始宽高一致。</div></div>';
+      out += '<div class="hint-box">' + ICON.info + '<div>' + tr('拖动时间轴选帧后导出，尺寸与视频原始宽高一致。', 'Scrub to a frame and export at native video resolution.') + '</div></div>';
     } else if (wp.type === 'web') {
-      out += '<div class="hint-box">' + ICON.info + '<div>网页壁纸没有单张原图，这里取面积最大的图片素材。</div></div>';
+      out += '<div class="hint-box">' + ICON.info + '<div>' + tr('网页壁纸没有单张原图，这里取面积最大的图片素材。', 'Showing the largest image asset by pixel area.') + '</div></div>';
     }
     if (wp.failed && wp.failed.length) {
-      out += '<div class="hint-box warn">' + ICON.alert + '<div>' + wp.failed.length + ' 个贴图条目无法解析，已跳过（' + esc(wp.failed[0].path + '：' + wp.failed[0].error) + '）</div></div>';
+      out += '<div class="hint-box warn">' + ICON.alert + '<div>' + wp.failed.length + tr(' 个贴图条目无法解析，已跳过（', ' unreadable textures skipped (') + esc(wp.failed[0].path + tr('：', ': ') + wp.failed[0].error) + tr('）', ')') + '</div></div>';
     }
     return out;
   }
@@ -1097,21 +1102,21 @@
       detail.innerHTML = '<div class="detail-head"><div class="left"><div class="crumb">' + typeBadge(wp.type) + '<span>' + esc(wp.folderName) + '</span></div><h2>' + esc(wp.title) + '</h2>' +
         (wp.tags.length ? '<div class="tag-row">' + wp.tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
         '</div></div>' +
-        '<div class="detail-loading"><div class="spinner"></div><div>' + (wp.status === 'analyzing' ? '正在解析壁纸…' : '排队等待解析…') + '</div><div class="sub">' + esc(typeHint(wp)) + '</div></div>';
+        '<div class="detail-loading"><div class="spinner"></div><div>' + (wp.status === 'analyzing' ? tr('正在解析壁纸…', 'Analyzing wallpaper…') : tr('排队等待解析…', 'Waiting for analysis…')) + '</div><div class="sub">' + esc(typeHint(wp)) + '</div></div>';
       return;
     }
     if (wp.status === 'error') { detail.innerHTML = errorSkeleton(wp); return; }
     if (wp.status === 'unsupported') { detail.innerHTML = unsupportedSkeleton(wp); return; }
 
     var cand = currentCand(wp);
-    if (!cand) { detail.innerHTML = errorSkeleton({ type: wp.type, folderName: wp.folderName, title: wp.title, error: '没有可显示的内容' }); return; }
+    if (!cand) { detail.innerHTML = errorSkeleton({ type: wp.type, folderName: wp.folderName, title: wp.title, error: tr('没有可显示的内容', 'Nothing to display') }); return; }
     var isVideoCand = cand.kind === 'video';
     var isScene = wp.type === 'scene';
     var showStrip = wp.type !== 'video';
     var list = displayListFor(wp);
     var hasAllToggle = isScene && wp.allTextures.length > wp.candidates.length;
 
-    var kindLabel = cand.kind === 'video' ? '视频帧' : (cand.kind === 'composite' ? '场景合成图' : (cand.isPreview ? '官方预览图' : (cand.imageFormatName || cand.formatName || extOf(cand.name).toUpperCase() || '图片')));
+    var kindLabel = cand.kind === 'video' ? tr('视频帧', 'Video frame') : (cand.kind === 'composite' ? tr('场景合成图', 'Scene composite') : (cand.isPreview ? tr('官方预览图', 'Workshop preview') : (cand.imageFormatName || cand.formatName || extOf(cand.name).toUpperCase() || tr('图片', 'Image'))));
 
     var html = '';
     // ---- 头部 ----
@@ -1123,18 +1128,18 @@
       (wp.tags.length ? '<div class="tag-row">' + wp.tags.map(function (t) { return '<span class="tag">' + esc(t) + '</span>'; }).join('') + '</div>' : '') +
       '</div>' +
       '<div class="head-actions">' +
-      '<button class="btn primary" id="btnExportPng">' + ICON.download + '<span>' + (isVideoCand ? '导出当前帧 PNG' : '导出 PNG') + '</span></button>' +
-      '<button class="btn" id="btnExportJpg">' + ICON.download + '<span>导出 JPG</span></button>' +
-      (isScene && wp.candidates.length > 1 ? '<button class="btn" id="btnExportAllCands">' + ICON.zip + '<span>导出全部候选</span></button>' : '') +
+      '<button class="btn primary" id="btnExportPng">' + ICON.download + '<span>' + (isVideoCand ? tr('导出当前帧 PNG', 'Save frame as PNG') : tr('导出 PNG', 'Export PNG')) + '</span></button>' +
+      '<button class="btn" id="btnExportJpg">' + ICON.download + '<span>' + tr('导出 JPG', 'Export JPG') + '</span></button>' +
+      (isScene && wp.candidates.length > 1 ? '<button class="btn" id="btnExportAllCands">' + ICON.zip + '<span>' + tr('导出全部候选', 'Export all images') + '</span></button>' : '') +
       '</div></div>';
 
     // ---- 舞台 ----
     html += '<div class="stage-wrap">' +
       '<div class="stage" id="stage">' +
       '<img id="stageImg" class="hidden" alt="">' +
-      '<div class="stage-loading" id="stageLoading"><div class="spinner"></div><div class="txt" id="stageLoadingTxt">' + (isVideoCand ? '正在解码视频并截取画面…' : '正在解码原图…') + '</div></div>' +
+      '<div class="stage-loading" id="stageLoading"><div class="spinner"></div><div class="txt" id="stageLoadingTxt">' + (isVideoCand ? tr('正在解码视频并截取画面…', 'Decoding video frame…') : tr('正在解码原图…', 'Decoding image…')) + '</div></div>' +
       '<div class="stage-error hidden" id="stageError">' + ICON.alert + '<div class="txt" id="stageErrorTxt"></div></div>' +
-      '<div class="stage-chip res" id="stageRes">' + (cand.isPreview ? '预览图分辨率' : '原始分辨率') + ' <b>' + (cand.width ? cand.width + ' × ' + cand.height : '—') + '</b></div>' +
+      '<div class="stage-chip res" id="stageRes">' + (cand.isPreview ? tr('预览图分辨率', 'Preview size') : tr('原始分辨率', 'Native size')) + ' <b>' + (cand.width ? cand.width + ' × ' + cand.height : '—') + '</b></div>' +
       '</div>' +
       '<div class="meta-line">' +
       '<span class="meta-kind" id="stageKind">' + esc(kindLabel) + '</span>' +
@@ -1150,10 +1155,10 @@
 
     // ---- 候选 ----
     if (showStrip) {
-      html += '<div class="cands"><div class="cands-head"><div class="t"><h3>' + (isScene ? '候选图像' : '图像素材') + '</h3><span>' +
-        (isScene ? wp.candidates.length + ' 个' + (wp.previewCand ? ' + 预览图' : '') : wp.candidates.length + ' 个') +
+      html += '<div class="cands"><div class="cands-head"><div class="t"><h3>' + (isScene ? tr('候选图像', 'Candidates') : tr('图像素材', 'Image assets')) + '</h3><span>' +
+        (isScene ? wp.candidates.length + tr(' 个', '') + (wp.previewCand ? tr(' + 预览图', ' + preview') : '') : wp.candidates.length + tr(' 个', '')) +
         '</span></div>' +
-        (hasAllToggle ? '<label class="switch"><input type="checkbox" id="chkShowAll"' + (state.showAll ? ' checked' : '') + '><i></i>显示全部（' + wp.allTextures.length + '）</label>' : '') +
+        (hasAllToggle ? '<label class="switch"><input type="checkbox" id="chkShowAll"' + (state.showAll ? ' checked' : '') + '><i></i>' + tr('显示全部（', 'Show all (') + wp.allTextures.length + tr('）', ')') + '</label>' : '') +
         '</div>' +
         '<div class="cand-strip" id="candStrip">' + list.map(function (c, i) { return candTileHtml(wp, c, i); }).join('') + '</div></div>';
     }
@@ -1165,7 +1170,7 @@
   // ---- 舞台状态 ----
   function showStageLoading(txt) {
     var loading = $('#stageLoading'), err = $('#stageError'), img = $('#stageImg');
-    if (loading) { loading.classList.remove('hidden'); var t = $('#stageLoadingTxt'); if (t) t.textContent = txt || '正在解码原图…'; }
+    if (loading) { loading.classList.remove('hidden'); var t = $('#stageLoadingTxt'); if (t) t.textContent = txt || tr('正在解码原图…', 'Decoding image…'); }
     if (err) err.classList.add('hidden');
     if (img) img.classList.add('hidden');
   }
@@ -1173,12 +1178,12 @@
     var loading = $('#stageLoading'), err = $('#stageError'), img = $('#stageImg');
     if (loading) loading.classList.add('hidden');
     if (img) img.classList.add('hidden');
-    if (err) { err.classList.remove('hidden'); var t = $('#stageErrorTxt'); if (t) t.textContent = '解码失败：' + msg; }
+    if (err) { err.classList.remove('hidden'); var t = $('#stageErrorTxt'); if (t) t.textContent = tr('解码失败：', 'Decode failed: ') + msg; }
   }
 
   function loadStage(wp, cand) {
     var token = ++stageToken;
-    showStageLoading(cand.kind === 'video' ? '正在解码视频并截取画面…' : (cand.kind === 'composite' ? '正在按 scene.json 合成 ' + (cand.layerCount || '') + ' 个图层（' + cand.width + '×' + cand.height + '）…' : (cand.isPreview ? '正在载入官方预览图…' : '正在解码原图（' + cand.width + '×' + cand.height + '）…')));
+    showStageLoading(cand.kind === 'video' ? tr('正在解码视频并截取画面…', 'Decoding video frame…') : (cand.kind === 'composite' ? tr('正在按 scene.json 合成 ', 'Compositing ') + (cand.layerCount || '') + tr(' 个图层（', ' layers (') + cand.width + '×' + cand.height + tr('）…', ')…') : (cand.isPreview ? tr('正在载入官方预览图…', 'Loading preview…') : tr('正在解码原图（', 'Decoding image (') + cand.width + '×' + cand.height + tr('）…', ')…'))));
     decodeCandidate(wp, cand).then(function (view) {
       if (token !== stageToken || state.selectedId !== wp.id) {
         if (view && view.url && !view.keep) URL.revokeObjectURL(view.url);
@@ -1203,11 +1208,11 @@
     var loading = $('#stageLoading'); if (loading) loading.classList.add('hidden');
     var err = $('#stageError'); if (err) err.classList.add('hidden');
     var res = $('#stageRes');
-    if (res) res.innerHTML = (cand.isPreview ? '预览图分辨率' : '原始分辨率') + ' <b>' + view.width + ' × ' + view.height + '</b>';
+    if (res) res.innerHTML = (cand.isPreview ? tr('预览图分辨率', 'Preview size') : tr('原始分辨率', 'Native size')) + ' <b>' + view.width + ' × ' + view.height + '</b>';
     var kind = $('#stageKind');
     if (kind) {
       kind.className = 'meta-kind';
-      kind.textContent = cand.kind === 'video' ? '视频帧' : (cand.kind === 'composite' ? '场景合成图' : (cand.isPreview ? '官方预览图' : (cand.imageFormatName || cand.formatName || extOf(cand.name).toUpperCase() || '图片')));
+      kind.textContent = cand.kind === 'video' ? tr('视频帧', 'Video frame') : (cand.kind === 'composite' ? tr('场景合成图', 'Scene composite') : (cand.isPreview ? tr('官方预览图', 'Workshop preview') : (cand.imageFormatName || cand.formatName || extOf(cand.name).toUpperCase() || tr('图片', 'Image'))));
     }
     var src = $('#stageSrc');
     if (src) src.textContent = (cand.kind === 'composite' ? 'scene.json' : (cand.path || cand.name || '')) + (cand.kind === 'video' ? '  ·  t = ' + (view.time || 0).toFixed(2) + 's' : '');
@@ -1218,7 +1223,7 @@
       var parts = [];
       parts.push('<span class="it">' + esc(view.desc || cand.sourceDesc || '') + '</span>');
       if (view.blob) parts.push('<span class="it">' + fmtBytes(view.blob.size) + '</span>');
-      if (cand.isPreview) parts.push('<span class="it warn">' + ICON.alert + '<span>非原始分辨率</span></span>');
+      if (cand.isPreview) parts.push('<span class="it warn">' + ICON.alert + '<span>' + tr('非原始分辨率', 'Reduced size') + '</span></span>');
       bar.innerHTML = parts.map(function (p) { return '<span class="dot">·</span>' + p; }).join('');
     }
   }
@@ -1271,7 +1276,7 @@
     if (!cand || cand.kind !== 'video') return;
     var token = ++stageToken;
     var loading = $('#stageLoading'), txt = $('#stageLoadingTxt'), img = $('#stageImg');
-    if (loading) { loading.classList.remove('hidden'); if (txt) txt.textContent = '正在截取 ' + (wp.frameTime || 0).toFixed(2) + 's 处画面…'; }
+    if (loading) { loading.classList.remove('hidden'); if (txt) txt.textContent = tr('正在截取 ', 'Capturing at ') + (wp.frameTime || 0).toFixed(2) + tr('s 处画面…', 's…'); }
     if (img) img.classList.add('hidden');
     decodeCandidate(wp, cand).then(function (view) {
       if (token !== stageToken || state.selectedId !== wp.id) { URL.revokeObjectURL(view.url); return; }
@@ -1323,25 +1328,25 @@
     if (!wp || wp.status !== 'ready') return;
     var cand = currentCand(wp);
     if (!cand) return;
-    var pending = toast('info', '正在导出…', 1800);
+    var pending = toast('info', tr('正在导出…', 'Exporting…'), 1800);
     ensureView(wp, cand).then(function (view) {
       return convertView(view, fmt).then(function (out) {
         var name = safeFileName(wp.title) + '_' + view.width + 'x' + view.height + '.' + out.ext;
         downloadBlob(out.blob, name);
-        var extra = fmt === 'jpg' && view.mime !== 'image/jpeg' ? '（透明区域填深色）' : '';
+        var extra = fmt === 'jpg' && view.mime !== 'image/jpeg' ? tr('（透明区域填深色）', ' (dark background applied)') : '';
         dismissToast(pending);
-        toast('success', '已导出 ' + name + extra);
+        toast('success', tr('已导出 ', 'Exported ') + name + extra);
       });
     }).catch(function (err) {
       dismissToast(pending);
-      toast('error', '导出失败：' + ((err && err.message) || err));
+      toast('error', tr('导出失败：', 'Export failed: ') + ((err && err.message) || err));
     });
   }
 
   function exportAllCandidates(wp) {
     var cands = wp.candidates.filter(function (c) { return !c.isPreview; });
     if (!cands.length) return;
-    var pending = toast('info', '正在导出候选贴图…', 2200);
+    var pending = toast('info', tr('正在导出候选贴图…', 'Exporting images…'), 2200);
     var entries = [], fail = 0, chain = Promise.resolve();
     cands.forEach(function (cand, i) {
       chain = chain.then(function () {
@@ -1357,10 +1362,10 @@
     });
     chain.then(function () {
       dismissToast(pending);
-      if (!entries.length) { toast('error', '候选贴图导出失败'); return; }
+      if (!entries.length) { toast('error', tr('候选贴图导出失败', 'Image export failed.')); return; }
       var zip = core.buildZip(entries);
-      downloadBlob(new Blob([zip], { type: 'application/zip' }), safeFileName(wp.title) + '_候选贴图_' + entries.length + '个.zip');
-      toast('success', '已导出 ' + entries.length + ' 个候选（ZIP ' + fmtBytes(zip.length) + '）' + (fail ? '，' + fail + ' 个失败' : ''));
+      downloadBlob(new Blob([zip], { type: 'application/zip' }), safeFileName(wp.title) + tr('_候选贴图_', '_images_') + entries.length + tr('个.zip', '.zip'));
+      toast('success', tr('已导出 ', 'Exported ') + entries.length + tr(' 个候选（ZIP ', ' images (ZIP ') + fmtBytes(zip.length) + tr('）', ')') + (fail ? tr('，', ', ') + fail + tr(' 个失败', ' failed') : ''));
     });
   }
 
@@ -1384,7 +1389,7 @@
   function startBatchExport() {
     if (state.batchRunning) return;
     var items = state.wallpapers.filter(function (w) { return w.type !== 'preset' && !w.excluded; });
-    if (!items.length) { toast('info', '没有可导出的壁纸'); return; }
+    if (!items.length) { toast('info', tr('没有可导出的壁纸', 'No wallpapers to export.')); return; }
     var fmt = state.batchFormat;
     state.batchRunning = true;
     state.batchCancelled = false;
@@ -1392,14 +1397,14 @@
 
     var modal = $('#batchModal');
     modal.classList.remove('hidden');
-    $('#batchTitle').querySelector('span').textContent = '批量导出中';
-    $('#batchDesc').textContent = '共 ' + items.length + ' 张 · ' + fmt.toUpperCase() + ' · 完成后打包为 ZIP';
+    $('#batchTitle').querySelector('span').textContent = tr('批量导出中', 'Batch export');
+    $('#batchDesc').textContent = tr('共 ', 'Total: ') + items.length + tr(' 张 · ', ' · ') + fmt.toUpperCase() + tr(' · 完成后打包为 ZIP', ' · ZIP archive');
     $('#batchLog').innerHTML = '';
     batchSetProgress(0);
     $('#batchSpin').classList.remove('hidden');
     $('#batchCancel').classList.remove('hidden');
     $('#batchCancel').disabled = false;
-    $('#batchCancel').textContent = '取消';
+    $('#batchCancel').textContent = tr('取消', 'Cancel');
     $('#batchClose').classList.add('hidden');
 
     var entries = [], usedNames = new Set(), ok = 0, fail = 0, cancelled = false;
@@ -1410,9 +1415,9 @@
         if (state.batchCancelled) { cancelled = true; return; }
         batchSetNow('(' + (i + 1) + '/' + items.length + ') ' + wp.title);
         return ensureAnalyzed(wp).catch(function () {}).then(function () {
-          if (wp.status !== 'ready') throw new Error(wp.error || '解析失败');
+          if (wp.status !== 'ready') throw new Error(wp.error || tr('解析失败', 'Analysis failed'));
           var cand = currentCand(wp);
-          if (!cand) throw new Error('没有可导出的图像');
+          if (!cand) throw new Error(tr('没有可导出的图像', 'No images to export.'));
           return ensureView(wp, cand).then(function (view) {
             return convertView(view, fmt).then(function (out) {
               return out.blob.arrayBuffer().then(function (ab) {
@@ -1430,7 +1435,7 @@
           });
         }).catch(function (err) {
           fail++;
-          batchLog('err', '✗ ' + wp.title + '：' + ((err && err.message) || err));
+          batchLog('err', '✗ ' + wp.title + tr('：', ': ') + ((err && err.message) || err));
         }).then(function () {
           batchSetProgress((i + 1) / items.length);
           return sleep(0);
@@ -1439,26 +1444,26 @@
     });
 
     chain.then(function () {
-      batchSetNow('正在打包 ZIP…');
+      batchSetNow(tr('正在打包 ZIP…', 'Creating ZIP…'));
       var zip = null;
       if (entries.length) {
         zip = core.buildZip(entries);
         var ts = timestamp();
-        downloadBlob(new Blob([zip], { type: 'application/zip' }), 'WE静态图_' + entries.length + '张_' + ts + '.zip');
-        batchLog('ok', 'ZIP：' + entries.length + ' 张 · ' + fmtBytes(zip.length));
+        downloadBlob(new Blob([zip], { type: 'application/zip' }), tr('WE静态图_', 'WE_images_') + entries.length + tr('张_', '_') + ts + '.zip');
+        batchLog('ok', tr('ZIP：', 'ZIP: ') + entries.length + tr(' 张 · ', ' · ') + fmtBytes(zip.length));
       } else {
-        batchLog('skip', '没有成功导出的图像');
+        batchLog('skip', tr('没有成功导出的图像', 'No images exported.'));
       }
       batchSetProgress(1);
-      batchSetNow(cancelled ? '已取消，已打包完成的部分' : (entries.length ? 'ZIP 已开始下载' : '没有可导出的图像'));
+      batchSetNow(cancelled ? tr('已取消，已打包完成的部分', 'Cancelled. Completed images retained.') : (entries.length ? tr('ZIP 已开始下载', 'ZIP download started') : tr('没有可导出的图像', 'No images to export.')));
       $('#batchSpin').classList.add('hidden');
       $('#batchCancel').classList.add('hidden');
       $('#batchClose').classList.remove('hidden');
-      $('#batchTitle').querySelector('span').textContent = cancelled ? '已取消' : '导出完成';
-      $('#batchDesc').textContent = '成功 ' + ok + ' 张' + (fail ? '，失败 ' + fail + ' 张' : '') + (zip ? '，ZIP ' + fmtBytes(zip.length) : '') + '。' + (cancelled ? '其余已跳过。' : '');
+      $('#batchTitle').querySelector('span').textContent = cancelled ? tr('已取消', 'Cancelled') : tr('导出完成', 'Export complete');
+      $('#batchDesc').textContent = tr('成功 ', 'Exported: ') + ok + tr(' 张', '') + (fail ? tr('，失败 ', ', failed: ') + fail + tr(' 张', '') : '') + (zip ? tr('，ZIP ', ', ZIP ') + fmtBytes(zip.length) : '') + tr('。', '. ') + (cancelled ? tr('其余已跳过。', 'Remaining items skipped.') : '');
       state.batchRunning = false;
       updateStats();
-      if (ok) toast('success', '已导出 ' + ok + ' 张，ZIP 已开始下载');
+      if (ok) toast('success', tr('已导出 ', 'Exported ') + ok + tr(' 张，ZIP 已开始下载', ' images. ZIP download started.'));
     });
   }
 
@@ -1467,16 +1472,18 @@
   // =========================================================================
   function loadDemo() {
     var btn = $('#btnDemo'), btn2 = $('#btnDemo2');
-    var orig = btn.innerHTML;
+    var orig = Array.from(btn.childNodes);
     btn.disabled = true; btn2.disabled = true;
-    btn.innerHTML = '<span class="mini-spinner"></span> 生成中…';
+    $('#language').disabled = true;
+    btn.innerHTML = '<span class="mini-spinner"></span>' + tr(' 生成中…', 'Generating…');
     demo.buildDemoFiles().then(function (files) {
-      return ingestFiles(files);
+      return ingestFiles(files, true);
     }).catch(function (err) {
-      toast('error', '演示壁纸生成失败：' + ((err && err.message) || err));
+      toast('error', tr('演示壁纸生成失败：', 'Demo generation failed: ') + ((err && err.message) || err));
     }).then(function () {
       btn.disabled = false; btn2.disabled = false;
-      btn.innerHTML = orig;
+      btn.replaceChildren(...orig);
+      $('#language').disabled = false;
     });
   }
 
@@ -1484,6 +1491,14 @@
   // 事件绑定
   // =========================================================================
   function bind() {
+    $('#btnAbout').addEventListener('click', () => $('#about').showModal());
+    const language = $('#language');
+    language.value = document.documentElement.lang;
+    language.addEventListener('change', () => {
+      window.setLanguage(language.value);
+      renderList();
+      renderDetail();
+    });
     var folderInput = $('#folderInput'), fileInput = $('#fileInput');
     function pickFolder() { folderInput.value = ''; folderInput.click(); }
     function pickFiles() { fileInput.value = ''; fileInput.click(); }
@@ -1529,7 +1544,7 @@
       dragDepth = 0;
       $('#dropOverlay').classList.remove('show');
       collectDrop(e.dataTransfer).then(function (items) {
-        if (items.length) ingestFiles(items); else toast('info', '没有读取到文件');
+        if (items.length) ingestFiles(items); else toast('info', tr('没有读取到文件', 'No files read.'));
       });
     });
 
@@ -1560,7 +1575,7 @@
     $('#batchCancel').addEventListener('click', function () {
       state.batchCancelled = true;
       this.disabled = true;
-      this.textContent = '正在停止…';
+      this.textContent = tr('正在停止…', 'Stopping…');
     });
     $('#batchClose').addEventListener('click', function () { $('#batchModal').classList.add('hidden'); });
 
@@ -1609,6 +1624,7 @@
 
     // 键盘：左右方向键切换壁纸
     window.addEventListener('keydown', function (e) {
+      if ($('#about').open) return;
       if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       var list = filteredWallpapers(); if (list.length < 2) return;
